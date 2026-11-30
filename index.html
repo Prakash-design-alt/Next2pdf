@@ -5,84 +5,61 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Advanced PDF Editor</title>
 <style>
-:root{--br:#6366f1;--ink:#0f172a;--ln:#e2e8f0;--bg:#eef1f8}
+:root{--br:#2563eb;--ink:#111827;--ln:#e5e7eb;--bg:#f3f4f6}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);height:100vh;display:flex;flex-direction:column}
-header{background:#0f172a;color:#fff;padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-header h1{font-size:1.05rem;margin:0;font-weight:800}
-.g{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:.78rem;color:#cbd5e1}
-button{font:inherit;font-size:.8rem;font-weight:600;border:1px solid #334155;background:#1e293b;color:#fff;border-radius:8px;padding:6px 10px;cursor:pointer}
-button:hover{background:#334155}button.on{background:var(--br);border-color:var(--br)}
-button.p{background:linear-gradient(135deg,#6366f1,#7c3aed);border-color:transparent}
+header{background:#111827;color:#fff;padding:10px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;box-shadow:0 1px 0 #1f2937}
+header h1{font-size:1rem;margin:0;font-weight:700;letter-spacing:.01em}
+.g{display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:.78rem;color:#9ca3af}
+button{font:inherit;font-size:.8rem;font-weight:500;border:1px solid #d1d5db;background:#fff;color:#111827;border-radius:6px;padding:6px 11px;cursor:pointer;box-shadow:0 1px 1px rgba(0,0,0,.04)}
+button:hover{background:#f9fafb;border-color:#9ca3af}
+button.on{background:#16a34a;border-color:#16a34a;color:#fff}
+button.p{background:var(--br);border-color:var(--br);color:#fff}
+button.p:hover{background:#1d4ed8}
+header button{background:#1f2937;color:#f9fafb;border-color:#374151}
+header button:hover{background:#374151}
+header button.p{background:var(--br);border-color:var(--br)}
+header button.p:hover{background:#1d4ed8}
 input[type=number]{width:58px}input[type=color]{width:34px;height:26px;padding:0;border:0;background:none}
-input,select{font:inherit;font-size:.8rem;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;padding:4px 6px}
-main{flex:1;display:grid;grid-template-columns:132px 1fr 214px;min-height:0}
-#th{overflow:auto;background:#fff;border-right:1px solid var(--ln);padding:8px;display:flex;flex-direction:column;gap:8px}
-.th{border:2px solid transparent;border-radius:10px;background:#f8fafc;padding:4px;text-align:center;cursor:pointer}
-.th.on{border-color:var(--br);background:#e0e7ff}
-.tc{height:100px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.tc img{max-width:100px;max-height:100px;transition:transform .2s;box-shadow:0 1px 4px rgba(0,0,0,.3);background:#fff}
+input,select{font:inherit;font-size:.8rem;border-radius:6px;border:1px solid #d1d5db;background:#fff;color:#111827;padding:4px 6px}
+#pl,#zl{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+main{flex:1;display:grid;grid-template-columns:190px 1fr 214px;min-height:0}
+#th{overflow:auto;background:#fafafa;border-right:1px solid var(--ln);padding:8px;display:flex;flex-direction:column;gap:8px}
+.th{border:1px solid var(--ln);border-radius:8px;background:#fff;padding:4px;text-align:center;cursor:pointer}
+.th.on{border-color:var(--br);background:#eff6ff}
+.tc{height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tc img{max-width:150px;max-height:150px;box-shadow:0 1px 4px rgba(0,0,0,.3);background:#fff}
 .tb{display:flex;justify-content:space-between;align-items:center;font-size:.7rem;margin-top:3px}
-.tb button{padding:1px 5px;font-size:.75rem;background:#fff;color:#0f172a;border-color:var(--ln)}
+.tb button{padding:1px 5px;font-size:.75rem;background:#fff;color:#111827;border-color:var(--ln)}
 #wrap{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:22px minmax(0,1fr);min-height:0;min-width:0}
 #wrap.nor{grid-template-columns:0 minmax(0,1fr);grid-template-rows:0 minmax(0,1fr)}
 #wrap.nor #rc,#wrap.nor #rh,#wrap.nor #rv{display:none}
 #rc{background:#cbd5e1;font-size:9px;font-weight:700;color:#334155;display:flex;align-items:center;justify-content:center}
 #rh,#rv{display:block;width:100%;height:100%;background:#e2e8f0}#rh{cursor:s-resize}#rv{cursor:e-resize}
-#hud{position:absolute;left:30px;bottom:10px;background:rgba(15,23,42,.88);color:#fff;font-size:.75rem;padding:4px 10px;border-radius:8px;pointer-events:none;z-index:4;white-space:pre}
-#ws{overflow:auto;position:relative;min-width:0;min-height:0}
-#empty{margin:60px auto;max-width:520px;border:2px dashed #a5b4fc;border-radius:18px;background:#fff;padding:50px 20px;text-align:center;cursor:pointer}
+#hud{position:absolute;left:12px;bottom:10px;background:rgba(15,23,42,.88);color:#fff;font-size:.75rem;padding:4px 10px;border-radius:8px;pointer-events:none;z-index:4;white-space:pre}
+#ws{overflow:auto;position:relative;min-width:0;min-height:0;background:#e5e7eb;flex:1}
+#empty{margin:60px auto;max-width:520px;border:2px dashed #93c5fd;border-radius:14px;background:#fff;padding:50px 20px;text-align:center;cursor:pointer}
 #empty.d{background:#e0e7ff}
-#stage{position:relative;margin:20px auto;width:max-content;box-shadow:0 12px 40px rgba(15,23,42,.25)}
+#stage{position:relative;margin:20px auto;width:max-content;box-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 24px rgba(15,23,42,.12)}
 #pg{display:block;background:#fff}#ov{position:absolute;left:0;top:0;touch-action:none}
 #ti{position:absolute;z-index:5;background:rgba(255,255,255,.95);border:1px dashed var(--br);outline:0;resize:none;padding:0;margin:0;font-family:Helvetica,Arial,sans-serif;line-height:1.2;overflow:hidden;white-space:pre;min-width:90px}
-#rp{overflow:auto;background:#fff;border-left:1px solid var(--ln);padding:12px;display:flex;flex-direction:column;gap:16px;font-size:.82rem;color:#334155}
-#rp h4{margin:0 0 8px;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--br)}
+#rp{overflow:auto;background:#fff;border-left:1px solid var(--ln);padding:14px 14px 18px;display:flex;flex-direction:column;gap:18px;font-size:.82rem;color:#374151}
+#rp h4{margin:0 0 10px;font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#374151;padding-bottom:6px;border-bottom:1px solid var(--ln)}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tg button{padding:8px 4px;font-size:.76rem}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
-#ur{position:sticky;top:-12px;z-index:3;background:#fff;margin:-12px -12px -6px;padding:12px 12px 8px;border-bottom:1px solid var(--ln)}
+#ur{position:sticky;top:-14px;z-index:3;background:#fff;margin:-14px -14px -6px;padding:14px 14px 8px;border-bottom:1px solid var(--ln)}
 .sw{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
 .sw i{width:22px;height:22px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1}
 .sw i.on{box-shadow:0 0 0 2px var(--br)}.sw input{width:26px;height:26px}
-.addp{flex-shrink:0;background:#fff;color:var(--br);border:2px dashed #a5b4fc;border-radius:10px;padding:14px 6px;font-weight:700}
-.addp:hover{background:#e0e7ff}
-small{color:#64748b;line-height:1.35;display:block}
+.addp{flex-shrink:0;background:#fff;color:var(--br);border:2px dashed #93c5fd;border-radius:10px;padding:14px 6px;font-weight:700}
+.addp:hover{background:#eff6ff}
+small{color:#6b7280;line-height:1.35;display:block}
 #modal,#bm{position:fixed;inset:0;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;z-index:9;padding:12px}
-.box{background:#fff;padding:16px;border-radius:14px;display:grid;gap:10px;max-width:100%}
-#sg{border:2px dashed #a5b4fc;border-radius:10px;touch-action:none;max-width:100%}
+.box{background:#fff;padding:16px;border-radius:12px;display:grid;gap:10px;max-width:100%}
+#sg{border:2px dashed #93c5fd;border-radius:10px;touch-action:none;max-width:100%}
 #bc{max-width:100%;max-height:170px;border:1px solid var(--ln);border-radius:8px;justify-self:center}
-.box button{background:#f1f5f9;color:#0f172a;border-color:var(--ln)}.box .p{color:#fff}
-#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:9px 16px;border-radius:10px;font-size:.85rem;z-index:20}
-@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}#th{flex-direction:row;border-right:0;border-bottom:1px solid var(--ln)}.th{min-width:110px}#rp{border-left:0;border-top:1px solid var(--ln);max-height:45vh}}
-/* ---- professional refresh ---- */
-:root{--br:#2563eb;--ink:#111827;--ln:#e5e7eb;--bg:#f3f4f6}
-body{background:var(--bg)}
-header{background:#111827;padding:10px 18px;gap:10px 16px;box-shadow:0 1px 0 #1f2937}
-header h1{font-size:1rem;font-weight:700;letter-spacing:.01em}
-header .g{color:#9ca3af}
-header button{background:#1f2937;color:#f9fafb;border-color:#374151}
-header button:hover{background:#374151}
-header button.p{background:var(--br);border-color:var(--br)}
-header button.p:hover{background:#1d4ed8}
-button{background:#fff;color:#111827;border:1px solid #d1d5db;border-radius:6px;padding:6px 11px;font-weight:500;box-shadow:0 1px 1px rgba(0,0,0,.04)}
-button:hover{background:#f9fafb;border-color:#9ca3af}
-button.on{background:#16a34a;border-color:#16a34a;color:#fff}
-button.p{background:var(--br);border-color:var(--br);color:#fff}
-button.p:hover{background:#1d4ed8}
-#pl,#zl{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
-#th{background:#fafafa}
-.th{border-radius:8px;background:#fff;border:1px solid var(--ln)}
-.th.on{border-color:var(--br);background:#eff6ff}
-#ws{background:#e5e7eb}
-#stage{box-shadow:0 1px 3px rgba(0,0,0,.12),0 8px 24px rgba(15,23,42,.12)}
-#rc,#rh,#rv{background:#e2e8f0}
-#rp{background:#fff;padding:14px 14px 18px;gap:18px}
-#rp h4{color:#374151;font-size:.68rem;letter-spacing:.1em;padding-bottom:6px;border-bottom:1px solid var(--ln);margin-bottom:10px}
-input,select{border-color:#d1d5db;border-radius:6px}
-#empty{border-color:#93c5fd;border-radius:14px}
-.box{border-radius:12px}
-#wrap{display:flex;min-height:0;min-width:0}#wrap>#ws{flex:1}#hud{left:12px}
-#gbtn{min-width:220px;display:flex;justify-content:flex-end}#who:empty{display:none}
+.box button{background:#f1f5f9;color:#111827;border-color:var(--ln)}.box .p{color:#fff;background:var(--br)}
+#toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 16px;border-radius:8px;font-size:.85rem;z-index:20}
 #gate{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:#f3f4f6;padding:20px}
 #gate .gbox{background:#fff;border-radius:16px;padding:36px 30px;max-width:380px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 #gate h2{margin:0 0 8px;font-size:1.35rem;color:#111827}
@@ -92,6 +69,7 @@ input,select{border-color:#d1d5db;border-radius:6px}
 #gate .link{background:none;border:0;color:#2563eb;box-shadow:none;padding:6px;font-size:.85rem;margin-bottom:8px}
 #gate .or{color:#9ca3af;font-size:.8rem;margin:12px 0}
 #gate .gl{background:#fff;color:#111827;border:1px solid #d1d5db}
+@media(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:auto 1fr auto}#th{flex-direction:row;border-right:0;border-bottom:1px solid var(--ln)}.th{min-width:160px}#rp{border-left:0;border-top:1px solid var(--ln);max-height:45vh}}
 </style>
 </head>
 <body>
@@ -113,16 +91,15 @@ input,select{border-color:#d1d5db;border-radius:6px}
 <header>
   <h1>⚡ Advanced PDF Editor</h1>
   <div class="g"><button id="open" class="p">📂 Open</button><input type="file" id="file" accept="application/pdf" hidden><input type="file" id="imgf" accept="image/png,image/jpeg" hidden><input type="file" id="addf" accept="application/pdf" multiple hidden></div>
-  <div class="g"><button id="pv">◀</button><span id="pl">–</span><button id="nx">▶</button><button id="zo">−</button><span id="zl">120%</span><button id="zi">+</button><button id="fit">Fit</button></div>
+  <div class="g"><button id="pv">◀</button><span id="pl">–</span><button id="nx">▶</button><button id="zo">−</button><span id="zl">100%</span><button id="zi">+</button><button id="fit">Fit</button></div>
   <div class="g" style="margin-left:auto"><button id="dl" class="p">⬇ Download</button></div>
   <div class="g"><span id="who" style="font-size:.8rem;color:#cbd5e1"></span><button id="out" hidden>Sign out</button></div>
 </header>
 <main>
   <aside id="th"></aside>
   <section id="wrap">
-    
     <div id="ws">
-      <div id="empty"><b style="font-size:1.2rem">Drop a PDF here or click to open</b><p style="color:#64748b">Everything runs in your browser — files are never uploaded.</p></div>
+      <div id="empty"><b style="font-size:1.2rem">Drop a PDF here or click to open</b><p style="color:#6b7280">Everything runs in your browser — files are never uploaded.</p></div>
       <div id="stage" hidden><canvas id="pg"></canvas><canvas id="ov"></canvas><textarea id="ti" hidden></textarea></div>
     </div>
     <div id="hud" hidden></div>
@@ -261,8 +238,10 @@ $('#gresend').onclick=async()=>{
 };
 $('#out').onclick=()=>{if(fauth)fauth.signOut()};
 if(fauth)fauth.onAuthStateChanged(applyUser);
+
+/* ---- state ---- */
 const SRC=[],LIB={};
-let pages=[],cur=0,tool='select',zoom=1.2,sel=null,undo=[],redo=[],pend=null,uid=0,name='document.pdf',rt=0,task=null,drag=null,st=null,before=null,mode=null,moved=false,rr=1,tedit=null;
+let pages=[],cur=0,tool='select',zoom=1,sel=null,undo=[],redo=[],pend=null,uid=0,name='document.pdf',rt=0,task=null,drag=null,st=null,before=null,mode=null,moved=false,rr=1,tedit=null;
 let hlc='#facc15';
 const thc={},imgs={},DRAGT=['pen','hl','rect','ell','line','arrow','white','erase','blur'],WH=['img','rect','ell','hl','white','erase','blur'];
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,2600)};
@@ -270,13 +249,20 @@ const snap=()=>pages.map(p=>({...p,edits:structuredClone(p.edits)})),push=()=>{u
 const imgc=d=>imgs[d]||(imgs[d]=Object.assign(new Image(),{src:d,onload:()=>draw()}));
 const col=()=>$('#col').value,sw=()=>+$('#sw').value||3,fs=()=>+$('#fs').value||18;
 
+/* ---- auto-fit: scale a page so it fills the visible area (width AND height) ---- */
+function fitZoom(p){
+  const ws=$('#ws'),aw=ws.clientWidth-60,ah=ws.clientHeight-60;
+  if(!p||aw<=0||ah<=0)return 1;
+  return Math.min(3,Math.max(.2,Math.min(aw/p.w,ah/p.h)));
+}
+
 /* ---- open ---- */
 $('#open').onclick=$('#empty').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{e.target.files[0]&&load(e.target.files[0]);e.target.value=''};
 $('#empty').ondragover=e=>{e.preventDefault();$('#empty').classList.add('d')};
 $('#empty').ondragleave=()=>$('#empty').classList.remove('d');
 $('#empty').ondrop=e=>{e.preventDefault();$('#empty').classList.remove('d');e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])};
-async function addSrc(f){ // read a PDF file, register it as a source, return its page objects
+async function addSrc(f){
   const bytes=new Uint8Array(await f.arrayBuffer()),doc=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
   SRC.push({pdf:doc,bytes});const sidx=SRC.length-1,out=[];
   for(let i=0;i<doc.numPages;i++){const v=(await doc.getPage(i+1)).getViewport({scale:1,rotation:0});out.push({id:++uid,s:sidx,src:i,rot:0,w:v.width,h:v.height,edits:[]})}
@@ -287,8 +273,10 @@ async function load(f){
   const old=SRC.slice();SRC.length=0;let np;
   try{np=await addSrc(f)}catch(e){SRC.push(...old);return toast('Cannot open this PDF (password-protected or damaged).')}
   Object.keys(LIB).forEach(k=>delete LIB[k]);
-  name=f.name;pages=np;undo=[];redo=[];cur=0;sel=null;$('#empty').hidden=true;$('#stage').hidden=false;
-  zoom=Math.min(1.5,Math.max(.4,($('#ws').clientWidth-50)/pages[0].w));thumbs();show();
+  name=f.name;pages=np;undo=[];redo=[];cur=0;sel=null;
+  $('#empty').hidden=true;$('#stage').hidden=false;
+  zoom=fitZoom(pages[0]);          // AUTO SCALE on upload
+  thumbs();show();
 }
 $('#addf').onchange=e=>{const l=[...e.target.files];e.target.value='';l.length&&addPdfs(l)};
 async function addPdfs(list){
@@ -306,7 +294,8 @@ async function show(){
   $('#zl').textContent=Math.round(zoom*100)+'%';$('#pl').textContent=`${cur+1} / ${pages.length}`;
   if(p.src>=0){
     const g=await pgOf(p);if(t!==rt)return;task&&task.cancel();
-    task=g.render({canvasContext:x,viewport:g.getViewport({scale:zoom*d,rotation:0})});try{await task.promise}catch(e){return}
+    task=g.render({canvasContext:x,viewport:g.getViewport({scale:zoom*d,rotation:p.rot})});
+    try{await task.promise}catch(e){return}
   }
   draw();
 }
@@ -339,7 +328,7 @@ function paint(x,e){
   else if(k=='img'){const m=imgc(e.d);if(m.complete&&m.naturalWidth)x.drawImage(m,e.x,e.y,e.w,e.h)}
   x.restore();
 }
-function pix(x,src,e,k){ // pixelate region of src (scale k) into ctx x (point units)
+function pix(x,src,e,k){
   const b=bb(e),n=Math.max(2,e.n||8),tw=Math.max(1,Math.round(b.w/n)),th=Math.max(1,Math.round(b.h/n)),t=document.createElement('canvas');
   if(b.w<1||b.h<1)return;t.width=tw;t.height=th;t.getContext('2d').drawImage(src,b.x*k,b.y*k,b.w*k,b.h*k,0,0,tw,th);
   x.save();x.imageSmoothingEnabled=false;x.drawImage(t,0,0,tw,th,b.x,b.y,b.w,b.h);x.restore();
@@ -377,7 +366,7 @@ ta.onkeydown=ev=>{ev.stopPropagation();
 /* ---- tools ---- */
 function setTool(t){commitText();tool=t;document.querySelectorAll('#tools button').forEach(b=>b.classList.toggle('on',b.dataset.t==t));ov.style.cursor=t=='select'?'default':'crosshair';if(t!='select'){sel=null;draw()}}
 $('#tools').onclick=e=>{const t=e.target.dataset.t;if(!t)return;if(!pages.length)return toast('Open a PDF first.');
-  if(t=='ruler')return addRuler();if(t=='img')return $('#imgf').click();if(t=='sign')return openSig();if(t=='barcode')return openBC();setTool(t)};
+  if(t=='img')return $('#imgf').click();if(t=='sign')return openSig();if(t=='barcode')return openBC();setTool(t)};
 $('#imgf').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=()=>useImg(r.result);r.readAsDataURL(f)};
 function useImg(d){const m=imgc(d),go=()=>{pend={d,r:m.naturalHeight/m.naturalWidth};setTool('place');toast('Click on the page to place it.')};m.complete&&m.naturalWidth?go():m.addEventListener('load',go,{once:true})}
 function syncStyle(e){if(e&&e.k=='hl')hlSet(e.c);else if(e&&/^#[0-9a-f]{6}$/i.test(e.c||'')&&e.k!='erase')$('#col').value=e.c;if(e&&e.k=='text')$('#fs').value=Math.round(e.s);else if(e&&e.s&&!['img','blur'].includes(e.k))$('#sw').value=Math.round(e.s)}
@@ -395,6 +384,7 @@ $('#fs').oninput=()=>{if(sel&&sel.k=='text'){sel.s=fs();draw()}};
 $('#sw').oninput=()=>{if(sel&&!['text','img','blur','erase','white'].includes(sel.k)){sel.s=sw();draw()}};
 $('#bl').oninput=()=>{if(sel&&sel.k=='blur'){sel.n=+$('#bl').value||8;draw()}};
 
+/* ---- pointer handling ---- */
 const pt=ev=>{const r=ov.getBoundingClientRect();return[(ev.clientX-r.left)/zoom,(ev.clientY-r.top)/zoom]};
 let mst=null,mb=null,applied=[0,0];
 ov.onpointerdown=ev=>{
@@ -452,7 +442,7 @@ ov.onpointermove=ev=>{
     snapL={x:null,y:null};drag.p.push([x,y]);
   }else{
     [x,y]=snapPt(x,y);
-    if(drag.x2!=null){ // line / arrow
+    if(drag.x2!=null){
       const a=Math.atan2(y-drag.y,x-drag.x),len=Math.hypot(x-drag.x,y-drag.y);
       if(ev.shiftKey){const q=Math.PI/12,r=Math.round(a/q)*q;x=drag.x+len*Math.cos(r);y=drag.y+len*Math.sin(r)}
       else if(snapOn){const q=Math.PI/2,n=Math.round(a/q)*q;if(Math.abs(a-n)<.06){if(Math.abs(Math.sin(n))<.5)y=drag.y;else x=drag.x}}
@@ -480,7 +470,6 @@ ov.onpointerup=()=>{
 };
 ov.onpointerleave=()=>hud();
 ov.ondblclick=()=>{if(tool=='select'&&sel&&sel.k=='text')openText(sel.x,sel.y,sel)};
-
 
 /* ---- rulers, guides, snapping ---- */
 const UN={pt:1,mm:72/25.4,cm:72/2.54,in:72};
@@ -572,28 +561,52 @@ function doRedo(){if(redo.length){undo.push(snap());restore(redo.pop())}}
 $('#un').onclick=doUndo;$('#re').onclick=doRedo;
 
 /* ---- zoom / nav ---- */
-const zm=f=>{zoom=Math.min(4,Math.max(.3,zoom*f));show()};
+const zm=f=>{zoom=Math.min(4,Math.max(.2,zoom*f));show()};
 $('#zi').onclick=()=>zm(1.2);$('#zo').onclick=()=>zm(1/1.2);
-$('#fit').onclick=()=>pages.length&&(zoom=Math.min(3,($('#ws').clientWidth-50)/pages[cur].w),show());
-const go=i=>{if(i>=0&&i<pages.length){commitText();cur=i;sel=null;thumbs();show()}};
+$('#fit').onclick=()=>{if(pages[cur]){zoom=fitZoom(pages[cur]);show()}};
+const go=i=>{if(i>=0&&i<pages.length){commitText();cur=i;sel=null;zoom=fitZoom(pages[cur]);thumbs();show()}};
 $('#pv').onclick=()=>go(cur-1);$('#nx').onclick=()=>go(cur+1);
 
 /* ---- page panel ---- */
 async function mkThumb(p){
-  if(thc[p.id])return thc[p.id];const c=document.createElement('canvas'),k=100/Math.max(p.w,p.h);c.width=p.w*k;c.height=p.h*k;
+  if(thc[p.id])return thc[p.id];
+const c=document.createElement('canvas'),k=150/Math.max(p.w,p.h);c.width=Math.max(1,p.w*k);c.height=Math.max(1,p.h*k);
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  if(p.src>=0){const g=await pgOf(p);await g.render({canvasContext:x,viewport:g.getViewport({scale:k,rotation:0})}).promise}
+  if(p.src>=0){const g=await pgOf(p);await g.render({canvasContext:x,viewport:g.getViewport({scale:k,rotation:p.rot})}).promise}
   return thc[p.id]=c.toDataURL();
+}
+function rotPage(p,deg){ // rotate page and remap existing annotations to the new orientation
+  const W=p.w,H=p.h,cw=deg==90;
+  p.rot=(p.rot+deg)%360;
+  [p.w,p.h]=[H,W];
+  const T=(x,y)=>cw?[H-y,x]:[y,W-x];
+  p.edits.forEach(e=>{
+    if(e.k=='pen')e.p=e.p.map(q=>T(q[0],q[1]));
+    else if(e.k=='line'||e.k=='arrow'){[e.x,e.y]=T(e.x,e.y);[e.x2,e.y2]=T(e.x2,e.y2)}
+    else if(e.k=='text'){[e.x,e.y]=T(e.x,e.y)}
+    else{const a=T(e.x,e.y),b=T(e.x+e.w,e.y+e.h);
+      e.x=Math.min(a[0],b[0]);e.y=Math.min(a[1],b[1]);e.w=Math.abs(b[0]-a[0]);e.h=Math.abs(b[1]-a[1])}
+  });
+  (p.guides||[]).forEach(g=>{g.o=g.o=='h'?'v':'h';g.v=g.o=='h'?(cw?W-g.v:g.v):(cw?g.v:H-g.v)});
+  p.rulers=[];
 }
 function thumbs(){
   const L=$('#th');L.innerHTML='';
   pages.forEach((p,i)=>{
     const d=document.createElement('div');d.className='th'+(i==cur?' on':'');d.draggable=true;
-    d.innerHTML=`<div class="tc"><img style="transform:rotate(${p.rot}deg)"></div><div class="tb"><span>${i+1}</span><button data-a="l">⟲</button><button data-a="r">⟳</button><button data-a="x">🗑</button></div>`;
+    d.innerHTML=`<div class="tc"><img></div><div class="tb"><span>${i+1}</span><button data-a="l">⟲</button><button data-a="r">⟳</button><button data-a="x">🗑</button></div>`;
     mkThumb(p).then(u=>d.querySelector('img').src=u);
     d.onclick=ev=>{const a=ev.target.dataset.a;if(!a)return go(i);
       if(a=='x'&&pages.length<2)return toast('A PDF needs at least one page.');
-      push();if(a=='x'){pages.splice(i,1);cur=Math.min(cur,pages.length-1)}else p.rot=(p.rot+(a=='r'?90:270))%360;sel=null;thumbs();show()};
+      push();
+      if(a=='x'){pages.splice(i,1);cur=Math.min(cur,pages.length-1);sel=null;thumbs();show()}
+      else{
+        delete thc[p.id];                         // thumbnail must be re-rendered
+        rotPage(p,a=='r'?90:270);
+        if(i==cur)zoom=fitZoom(p);                // re-fit the big view to the new shape
+        sel=null;thumbs();show();
+      }
+    };
     d.ondragstart=ev=>ev.dataTransfer.setData('t',i);d.ondragover=ev=>ev.preventDefault();
     d.ondrop=ev=>{ev.preventDefault();const a=+ev.dataTransfer.getData('t');if(a===i)return;push();const[m]=pages.splice(a,1);pages.splice(i,0,m);cur=i;thumbs();show()};
     L.appendChild(d);
@@ -601,7 +614,7 @@ function thumbs(){
   const ab=document.createElement('button');ab.className='addp';ab.textContent='＋ Add PDF';ab.title='Append pages from another PDF';ab.onclick=()=>$('#addf').click();L.appendChild(ab);
   const on=L.querySelector('.th.on');on&&on.scrollIntoView({block:'nearest'});
 }
-$('#blank').onclick=()=>{if(!pages.length)return toast('Open a PDF first.');push();pages.splice(cur+1,0,{id:++uid,src:-1,rot:0,w:595,h:842,edits:[]});cur++;thumbs();show()};
+$('#blank').onclick=()=>{if(!pages.length)return toast('Open a PDF first.');push();pages.splice(cur+1,0,{id:++uid,src:-1,rot:0,w:595,h:842,edits:[]});cur++;zoom=fitZoom(pages[cur]);thumbs();show()};
 
 /* ---- signature ---- */
 const sg=$('#sg'),sx=sg.getContext('2d');let sd=false,sdrawn=false;
@@ -635,7 +648,7 @@ function openBC(){$('#bv').value='';genBC();$('#bm').hidden=false;setTimeout(()=
 $('#bv').oninput=$('#bt').onchange=genBC;$('#bx').onclick=()=>$('#bm').hidden=true;
 $('#bu').onclick=()=>{if(!genBC())return;$('#bm').hidden=true;useImg($('#bc').toDataURL('image/png'))};
 
-/* ---- OCR: turn scanned / image text into editable text ---- */
+/* ---- OCR ---- */
 let ocrW=null;
 function ocrLines(data){
   const out=[];
@@ -653,7 +666,7 @@ async function applyOCR(){
   try{
     const K=2.5,c=document.createElement('canvas');c.width=p.w*K;c.height=p.h*K;
     const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-    const g=await pgOf(p);await g.render({canvasContext:x,viewport:g.getViewport({scale:K,rotation:0})}).promise;
+    const g=await pgOf(p);await g.render({canvasContext:x,viewport:g.getViewport({scale:K,rotation:p.rot})}).promise;
     if(!ocrW)ocrW=await Tesseract.createWorker('eng');
     const {data}=await ocrW.recognize(c,{},{blocks:true,text:true});
     const lines=ocrLines(data);
@@ -680,7 +693,7 @@ $('#ocr').onclick=applyOCR;
 /* ---- export ---- */
 async function flat(p){ // rasterise a page with blur / delete-text edits so hidden content is really gone
   const K=2.5,c=document.createElement('canvas');c.width=p.w*K;c.height=p.h*K;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  const g=await pgOf(p);await g.render({canvasContext:x,viewport:g.getViewport({scale:K,rotation:0})}).promise;
+  const g=await pgOf(p);await g.render({canvasContext:x,viewport:g.getViewport({scale:K,rotation:p.rot})}).promise;
   x.save();x.scale(K,K);p.edits.filter(e=>e.k=='blur').forEach(e=>pix(x,c,e,K));p.edits.filter(e=>e.k!='blur').forEach(e=>paint(x,e));x.restore();
   return c.toDataURL('image/jpeg',.92);
 }
@@ -691,8 +704,19 @@ async function save(){
   const wm=$('#wm').value.trim().replace(/[^\x20-\xFF]/g,'?'),pn=$('#pn').checked;
   for(const[i,p]of pages.entries()){
     const fl=p.src>=0&&p.edits.some(e=>e.k=='blur'||e.k=='erase');let g;
-    if(fl){g=out.addPage([p.w,p.h]);g.drawImage(await out.embedJpg(await flat(p)),{x:0,y:0,width:p.w,height:p.h})}
-    else if(p.src>=0){const lib=libs[p.s]||(libs[p.s]=await PDFDocument.load(SRC[p.s].bytes,{ignoreEncryption:true}));[g]=await out.copyPages(lib,[p.src]);out.addPage(g)}else g=out.addPage([p.w,p.h]);
+    if(fl){
+      g=out.addPage([p.w,p.h]);
+      g.drawImage(await out.embedJpg(await flat(p)),{x:0,y:0,width:p.w,height:p.h});
+    }
+    else if(p.src>=0){
+      const lib=libs[p.s]||(libs[p.s]=await PDFDocument.load(SRC[p.s].bytes,{ignoreEncryption:true}));
+      g=out.addPage([p.w,p.h]);
+      const ep=await out.embedPage(lib.getPage(p.src)),ow=ep.width,oh=ep.height;
+      // place the original page so that it appears rotated by p.rot
+      const pos={0:[0,0,0],90:[0,ow,-90],180:[ow,oh,180],270:[oh,0,90]}[p.rot];
+      g.drawPage(ep,{x:pos[0],y:pos[1],rotate:degrees(pos[2])});
+    }
+    else g=out.addPage([p.w,p.h]);
     const H=p.h,Y=y=>H-y;
     for(const e of fl?[]:p.edits){
       const c=hex(e.c),k=e.k,b=bb(e);
@@ -711,7 +735,6 @@ async function save(){
     if(wm){let sz=60;const w=fb.widthOfTextAtSize(wm,sz);if(w>p.w*1.1)sz*=p.w*1.1/w;const W=fb.widthOfTextAtSize(wm,sz),th=Math.PI/4,hh=sz*.35;
       g.drawText(wm,{x:p.w/2-(W/2*Math.cos(th)-hh*Math.sin(th)),y:H/2-(W/2*Math.sin(th)+hh*Math.cos(th)),size:sz,font:fb,color:rgb(.5,.5,.5),opacity:.2,rotate:degrees(45)})}
     if(pn)g.drawText(`${i+1} / ${pages.length}`,{x:p.w/2-18,y:18,size:10,font:f,color:rgb(.3,.3,.3)});
-    if(p.rot)g.setRotation(degrees((g.getRotation().angle+p.rot)%360));
   }
   return out.save();
 }
@@ -722,6 +745,13 @@ $('#dl').onclick=async()=>{
   catch(e){console.error(e);toast('Could not save: '+e.message)}
   b.disabled=false;b.textContent='⬇ Download';
 };
+
+/* keep the page fitted when the window is resized (only if the user hasn't zoomed manually) */
+let autoFit=true;
+['zi','zo'].forEach(id=>$('#'+id).addEventListener('click',()=>autoFit=false));
+$('#fit').addEventListener('click',()=>autoFit=true);
+$('#ws').addEventListener('wheel',()=>autoFit=false,{passive:true});
+window.addEventListener('resize',()=>{if(autoFit&&pages[cur]){zoom=fitZoom(pages[cur]);show()}});
 </script>
 </body>
 </html>
