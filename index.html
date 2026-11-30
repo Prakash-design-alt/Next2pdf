@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Advanced PDF Editor</title>
 <style>
-:root{--br:#2563eb;--ink:#111827;--ln:#e5e7eb;--bg:#f3f4f6}
+:root{--br:#2563eb;--ink:#111827;--ln:#e5e7eb;--bg:#f3f4f6;--tside:230px}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -34,16 +34,21 @@ input,select{font:inherit;font-size:.85rem;border-radius:6px;border:1px solid #d
 #pl,#zl{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
 
 /* ---------- main 3-column layout ---------- */
-main{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr) 260px;overflow:hidden}
+main{flex:1;min-height:0;display:grid;grid-template-columns:var(--tside) minmax(0,1fr) 260px;overflow:hidden}
 
 /* left: page thumbnails */
-#th{overflow-y:auto;overflow-x:hidden;background:#fafafa;border-right:1px solid var(--ln);padding:10px;display:flex;flex-direction:column;gap:10px;min-height:0}
+#th{position:relative;overflow-y:auto;overflow-x:hidden;background:#fafafa;border-right:1px solid var(--ln);padding:10px;display:flex;flex-direction:column;gap:10px;min-height:0}
 .th{border:1px solid var(--ln);border-radius:10px;background:#fff;padding:6px;text-align:center;cursor:pointer;flex-shrink:0}
 .th.on{border-color:var(--br);background:#eff6ff;box-shadow:0 0 0 2px #bfdbfe}
 .tc{width:100%;display:flex;align-items:center;justify-content:center;background:#f3f4f6;border-radius:6px;overflow:hidden;padding:4px}
 .tc img{display:block;width:100%;height:auto;box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
-.tb{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;margin-top:6px;font-weight:600}
-.tb button{padding:3px 8px;font-size:.8rem;background:#fff;color:#111827;border-color:var(--ln)}
+.tb{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;margin-top:6px;font-weight:700;color:#111827;gap:4px}
+.acts{display:flex;gap:4px}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:28px;padding:0;background:#fff;border:1.5px solid #374151;border-radius:6px;color:#111827;cursor:pointer;box-shadow:none}
+.ib:hover{background:#111827;color:#fff;border-color:#111827}
+.ib svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ib.del{border-color:#b91c1c;color:#b91c1c}
+.ib.del:hover{background:#b91c1c;border-color:#b91c1c;color:#fff}
 .addp{flex-shrink:0;width:100%;background:#fff;color:var(--br);border:2px dashed #93c5fd;border-radius:10px;padding:16px 6px;font-weight:700;font-size:.95rem}
 .addp:hover{background:#eff6ff}
 
@@ -101,9 +106,6 @@ small{color:#6b7280;line-height:1.4;display:block}
 #gate .gl{background:#fff;color:#111827;border:1px solid #d1d5db}
 
 /* ---------- small screens: stack panels ---------- */
-@media(max-width:900px){
-  main{grid-template-columns:170px minmax(0,1fr) 220px}
-}
 @media(max-width:760px){
   main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
   #th{flex-direction:row;border-right:0;border-bottom:1px solid var(--ln);overflow-x:auto;overflow-y:hidden}
@@ -142,7 +144,9 @@ small{color:#6b7280;line-height:1.4;display:block}
   </div>
   <div class="g">
     <button id="pv">◀</button><span id="pl">–</span><button id="nx">▶</button>
-    <button id="zo">−</button><span id="zl">100%</span><button id="zi">+</button><button id="fit">Fit</button>
+    <button id="zo">−</button><span id="zl">100%</span><button id="zi">+</button>
+    <button id="fit">Fit</button>
+    <button id="tsz" title="Thumbnail size">Thumbs: M</button>
   </div>
   <div class="g" style="margin-left:auto">
     <button id="dl" class="p big">⬇ Download</button>
@@ -390,9 +394,9 @@ emp.ondragover=e=>{e.preventDefault();emp.classList.add('d')};
 emp.ondragleave=()=>emp.classList.remove('d');
 emp.ondrop=e=>{e.preventDefault();emp.classList.remove('d');e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])};
 // allow dropping a PDF anywhere on the workspace too
-const ws=$('#ws');
-ws.ondragover=e=>e.preventDefault();
-ws.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&/pdf$/i.test(f.type||f.name))load(f)};
+const wsEl=$('#ws');
+wsEl.ondragover=e=>e.preventDefault();
+wsEl.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&/pdf$/i.test(f.type||f.name))load(f)};
 
 async function addSrc(f){
   const bytes=new Uint8Array(await f.arrayBuffer()),doc=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
@@ -836,25 +840,99 @@ $('#zo').onclick=()=>zm(1/1.2);
 $('#fit').onclick=()=>{if(pages[cur]){zoom=fitZoom(pages[cur]);show()}};
 const go=i=>{
   if(i>=0&&i<pages.length){
-    commitText();cur=i;sel=null;zoom=fitZoom(pages[cur]);thumbs();show();
+    commitText();cur=i;sel=null;zoom=fitZoom(pages[cur]);
+    selectThumb(i);show();
   }
 };
 $('#pv').onclick=()=>go(cur-1);
 $('#nx').onclick=()=>go(cur+1);
 
 /* ================= PAGE PANEL (THUMBNAILS) ================= */
+const ICON={
+  rl:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  rr:'<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  del:'<svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>'
+};
+const TSIDE=[170,230,300],TNAME=['S','M','L'];
+let thumbSi=1;
+const thumbW=()=>TSIDE[thumbSi]*1.3;      // render resolution follows sidebar size
+
 async function mkThumb(p){
-  if(thc[p.id])return thc[p.id];
+  const W=thumbW(),key=p.id+'@'+W+'@'+p.rot;   // cache per page, size and rotation
+  if(thc[key])return thc[key];
   const c=document.createElement('canvas');
-  const k=220/Math.max(p.w,p.h);                 // bigger thumbnails
+  const k=W/Math.max(p.w,p.h);
   c.width=Math.max(1,Math.round(p.w*k));c.height=Math.max(1,Math.round(p.h*k));
   const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
   if(p.src>=0){
     const g=await pgOf(p);
     await g.render({canvasContext:x,viewport:g.getViewport({scale:k,rotation:p.rot})}).promise;
   }
-  return thc[p.id]=c.toDataURL();
+  return thc[key]=c.toDataURL();
 }
+
+// update one card's picture without rebuilding the list
+function refreshThumb(i){
+  const L=$('#th'),d=L.querySelectorAll('.th')[i],p=pages[i];
+  if(!d||!p)return;
+  const img=d.querySelector('img'),tok=d._tok=(d._tok||0)+1;
+  mkThumb(p).then(u=>{if(d._tok===tok&&img.isConnected)img.src=u});
+}
+
+// highlight the chosen card and keep it visible inside the sidebar (never scrolls the page)
+function selectThumb(i){
+  const cards=[...$('#th').querySelectorAll('.th')];
+  cards.forEach((d,j)=>d.classList.toggle('on',j==i));
+  revealThumb(cards[i]);
+}
+function revealThumb(d){
+  if(!d)return;
+  const L=$('#th');
+  const top=d.offsetTop-L.offsetTop,bot=top+d.offsetHeight;
+  if(top<L.scrollTop+4)L.scrollTop=Math.max(0,top-4);
+  else if(bot>L.scrollTop+L.clientHeight-4)L.scrollTop=bot-L.clientHeight+4;
+}
+
+function thumbs(){
+  const L=$('#th'),keep=L.scrollTop;
+  L.innerHTML='';
+  pages.forEach((p,i)=>{
+    const d=document.createElement('div');
+    d.className='th'+(i==cur?' on':'');d.draggable=true;
+    d.innerHTML=`<div class="tc"><img alt=""></div><div class="tb"><span>Page ${i+1}</span><span class="acts"><button class="ib" data-a="l" title="Rotate left">${ICON.rl}</button><button class="ib" data-a="r" title="Rotate right">${ICON.rr}</button><button class="ib del" data-a="x" title="Delete page">${ICON.del}</button></span></div>`;
+    d.onclick=ev=>{
+      const a=ev.target.closest('button')?.dataset.a;
+      if(!a){go(i);return}
+      if(a=='x'){
+        if(pages.length<2)return toast('A PDF needs at least one page.');
+        push();pages.splice(i,1);cur=Math.min(cur,pages.length-1);sel=null;
+        zoom=fitZoom(pages[cur]);thumbs();show();return;
+      }
+      push();
+      rotPage(p,a=='r'?90:270);
+      if(i==cur)zoom=fitZoom(p);
+      sel=null;
+      refreshThumb(i);                  // only this card changes
+      selectThumb(i);
+      show();
+    };
+    d.ondragstart=ev=>ev.dataTransfer.setData('t',i);
+    d.ondragover=ev=>ev.preventDefault();
+    d.ondrop=ev=>{
+      ev.preventDefault();const a=+ev.dataTransfer.getData('t');if(a===i)return;
+      push();const[m]=pages.splice(a,1);pages.splice(i,0,m);cur=i;thumbs();show();
+    };
+    L.appendChild(d);
+    refreshThumb(i);
+  });
+  const ab=document.createElement('button');
+  ab.className='addp';ab.textContent='＋ Add PDF';ab.title='Append pages from another PDF';
+  ab.onclick=()=>$('#addf').click();
+  L.appendChild(ab);
+  L.scrollTop=keep;                     // keep the sidebar where it was
+  selectThumb(cur);
+}
+
 function rotPage(p,deg){
   const W=p.w,H=p.h,cw=deg==90;
   p.rot=(p.rot+deg)%360;
@@ -872,41 +950,14 @@ function rotPage(p,deg){
   (p.guides||[]).forEach(g=>{g.o=g.o=='h'?'v':'h';g.v=g.o=='h'?(cw?W-g.v:g.v):(cw?g.v:H-g.v)});
   p.rulers=[];
 }
-function thumbs(){
-  const L=$('#th');L.innerHTML='';
-  pages.forEach((p,i)=>{
-    const d=document.createElement('div');
-    d.className='th'+(i==cur?' on':'');d.draggable=true;
-    d.innerHTML=`<div class="tc"><img alt=""></div><div class="tb"><span>Page ${i+1}</span><span><button data-a="l" title="Rotate left">⟲</button> <button data-a="r" title="Rotate right">⟳</button> <button data-a="x" title="Delete page">🗑</button></span></div>`;
-    mkThumb(p).then(u=>{const im=d.querySelector('img');if(im)im.src=u});
-    d.onclick=ev=>{
-      const a=ev.target.closest('button')?.dataset.a;
-      if(!a)return go(i);
-      if(a=='x'){
-        if(pages.length<2)return toast('A PDF needs at least one page.');
-        push();pages.splice(i,1);cur=Math.min(cur,pages.length-1);sel=null;
-        zoom=fitZoom(pages[cur]);thumbs();show();return;
-      }
-      push();
-      delete thc[p.id];
-      rotPage(p,a=='r'?90:270);
-      if(i==cur)zoom=fitZoom(p);
-      sel=null;thumbs();show();
-    };
-    d.ondragstart=ev=>ev.dataTransfer.setData('t',i);
-    d.ondragover=ev=>ev.preventDefault();
-    d.ondrop=ev=>{
-      ev.preventDefault();const a=+ev.dataTransfer.getData('t');if(a===i)return;
-      push();const[m]=pages.splice(a,1);pages.splice(i,0,m);cur=i;thumbs();show();
-    };
-    L.appendChild(d);
-  });
-  const ab=document.createElement('button');
-  ab.className='addp';ab.textContent='＋ Add PDF';ab.title='Append pages from another PDF';
-  ab.onclick=()=>$('#addf').click();
-  L.appendChild(ab);
-  const on=L.querySelector('.th.on');on&&on.scrollIntoView({block:'nearest'});
-}
+
+// S / M / L: changes sidebar width and thumbnail size
+$('#tsz').onclick=()=>{
+  thumbSi=(thumbSi+1)%TSIDE.length;
+  document.documentElement.style.setProperty('--tside',TSIDE[thumbSi]+'px');
+  $('#tsz').textContent='Thumbs: '+TNAME[thumbSi];
+  thumbs();
+};
 
 /* ================= SIGNATURE ================= */
 const sg=$('#sg'),sx=sg.getContext('2d');let sd=false,sdrawn=false;
