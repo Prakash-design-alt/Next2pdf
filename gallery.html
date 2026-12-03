@@ -990,7 +990,16 @@ async function runServer(fn, ...args) {
   } catch (e) {
     throw new Error('Backend did not return data. Check the deployment is set to "Anyone".');
   }
-  if (!data.ok) throw new Error(data.error || 'Server request failed.');
+  if (!data.ok) {
+    if ((data.error || '').indexOf('Terms not accepted') !== -1) {
+      const u = firebase.auth().currentUser;
+      if (u && u.email) localStorage.removeItem(termsKey(u.email.toLowerCase()));
+      started = false;
+      showTerms((u && u.email) ? u.email.toLowerCase() : '');
+      throw new Error('Please accept the Terms and Conditions to continue.');
+    }
+    throw new Error(data.error || 'Server request failed.');
+  }
   return data.result;
 }
 
