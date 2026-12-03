@@ -930,6 +930,30 @@ function closeAllPanels() {
   $('updPanel').classList.remove('show');
 }
 
+// Describes this browser and device, for example "Desktop - Windows - Chrome"
+function describeDevice() {
+  const ua = navigator.userAgent || '';
+  let os = 'Unknown OS';
+  if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Android/i.test(ua)) os = 'Android';
+  else if (/iPhone|iPad|iPod/i.test(ua)) os = 'iOS';
+  else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+
+  let browser = 'Other browser';
+  if (/Edg\//.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/.test(ua)) browser = 'Opera';
+  else if (/Chrome\//.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//.test(ua)) browser = 'Firefox';
+  else if (/Safari\//.test(ua)) browser = 'Safari';
+
+  const type = /Mobi|Android|iPhone|iPad/i.test(ua) ? 'Mobile' : 'Desktop';
+  return type + ' - ' + os + ' - ' + browser;
+}
+
+const DEVICE = describeDevice();
+
+  
 // ============================================================
 // SERVER REQUEST
 // ============================================================
@@ -947,7 +971,7 @@ async function runServer(fn, ...args) {
     resp = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ fn: fn, token: token, args: args }),
+      body: JSON.stringify({ fn: fn, token: token, args: args, device: DEVICE }),
       signal: controller.signal
     });
   } catch (err) {
@@ -1025,6 +1049,11 @@ async function start() {
   $('content').innerHTML = loaderHtml('Loading, please wait...');
   try {
     rootId = await runServer('getRootId');
+    if (!sessionStorage.getItem('deviceLogged')) {
+      runServer('recordDevice', DEVICE)
+        .then(() => sessionStorage.setItem('deviceLogged', '1'))
+        .catch(() => {});
+    }    
     stack = [{ id: rootId, name: 'Home' }];
     loadCurrent();
     loadExpiryMap();
