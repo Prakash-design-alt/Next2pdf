@@ -1138,7 +1138,7 @@ $('termsAccept').addEventListener('click', async () => {
     await runServer('recordTermsAcceptance', TERMS_VERSION);
   } catch (e) {
     alert('Could not save your acceptance: ' + e.message + '\nPlease try again.');
-    $('termsAccept').disabled = false;
+    $('termsAccept').disabled = !$('termsCheck').checked;
     return;
   }
 
