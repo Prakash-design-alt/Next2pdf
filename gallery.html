@@ -591,6 +591,17 @@ svg { display: block; }
   display: flex; align-items: center; justify-content: center;
   box-shadow: 0 2px 6px rgba(0,0,0,.15);
 }
+
+/* Group Chat: icon only, plain button like the others */
+.chat-fab {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: none; width: 40px; height: 40px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.chat-fab:hover { transform: none; box-shadow: none; background: var(--surface-2); }
+.chat-fab::before { display: none; }
+.chat-fab.has-new { background: var(--surface); box-shadow: none; }
+.chat-fab.has-new::before { display: none; }
   
 </style>
 </head>
@@ -655,7 +666,6 @@ svg { display: block; }
             <circle cx="12" cy="8.5" r="1.2" fill="#fff"/>
           </svg>
         </span>
-        <span class="chat-fab-label">Group Chat</span>
         <span id="chatBadge" class="chat-badge"></span>
       </button>
 
