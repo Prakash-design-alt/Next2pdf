@@ -356,10 +356,6 @@ svg { display: block; }
   animation: chatRing 2.2s ease-out infinite;
 }
 .chat-fab-ico { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; }
-.chat-fab-ico svg { width: 22px; height: 22px; animation: chatBob 2.4s ease-in-out infinite; }
-.chat-fab-ico .dot { animation: chatDot 1.2s ease-in-out infinite; }
-.chat-fab-ico .d2 { animation-delay: .15s; }
-.chat-fab-ico .d3 { animation-delay: .3s; }
 .chat-fab.has-new {
   background: linear-gradient(135deg, #16a34a, #22c55e);
   box-shadow: 0 6px 18px rgba(34,197,94,.45);
@@ -374,8 +370,6 @@ svg { display: block; }
   animation: chatPop .4s ease;
 }
 .chat-badge.show { display: flex; }
-@keyframes chatBob { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-6deg); } }
-@keyframes chatDot { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
 @keyframes chatRing { 0% { opacity: .9; transform: scale(.92); } 100% { opacity: 0; transform: scale(1.25); } }
 @keyframes chatPop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 
@@ -601,7 +595,29 @@ svg { display: block; }
   .ai-fab-label { display: none; }
   .ai-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
 }
-  
+
+/* Terms and Conditions screen */
+.terms-modal {
+  position: fixed; inset: 0; z-index: 300; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+  background: rgba(15,23,42,.65);
+}
+.terms-modal.show { display: flex; }
+.terms-card {
+  width: 100%; max-width: 640px; max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.terms-head { padding: 18px 22px; border-bottom: 1px solid var(--border); }
+.terms-head h2 { margin: 0; font-size: 20px; }
+.terms-head small { color: var(--muted); font-size: 12px; }
+.terms-body { padding: 16px 22px; overflow-y: auto; font-size: 13px; line-height: 1.6; color: var(--text); }
+.terms-body h3 { font-size: 14px; margin: 14px 0 4px; }
+.terms-body p { margin: 0 0 6px; }
+.terms-foot { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+.terms-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.terms-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.terms-actions button { padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.terms-actions button:disabled { opacity: .45; cursor: not-allowed; }
 </style>
 </head>
 
@@ -654,12 +670,11 @@ svg { display: block; }
       <button id="aiBtn" class="ai-fab" title="Ask AI">🤖 <span class="ai-fab-label">Ask AI</span></button>
       <!-- Drive Group Chat button -->
       <button id="chatBtn" class="chat-fab" title="Drive Group Chat">
-              <span class="chat-fab-ico slap-bot">
+        <span class="chat-fab-ico slap-bot">
           <span class="bot">🤖</span>
           <span class="hand">🖐️</span>
           <span class="spark">💥</span>
         </span>
-        
         <span class="chat-fab-label">Group Chat</span>
         <span id="chatBadge" class="chat-badge"></span>
       </button>
@@ -783,7 +798,7 @@ svg { display: block; }
     <button id="aiSend" class="btn primary">Ask</button>
   </div>
 </div>
-  
+
 <!-- DRIVE GROUP CHAT PANEL -->
 <div id="chatPanel" class="chat-panel">
   <div class="chat-head">
@@ -800,6 +815,26 @@ svg { display: block; }
     <button id="chatSend" class="btn primary">Send</button>
   </div>
   <input id="chatFile" type="file" hidden>
+</div>
+
+<!-- TERMS AND CONDITIONS -->
+<div id="termsModal" class="terms-modal">
+  <div class="terms-card">
+    <div class="terms-head">
+      <h2>Terms and Conditions</h2>
+      <small>Altema Files, version <span id="termsVersion"></span>. Please read before using the gallery.</small>
+    </div>
+    <div id="termsBody" class="terms-body"></div>
+    <div class="terms-foot">
+      <label class="terms-check">
+        <input type="checkbox" id="termsCheck"> I have read and agree to these Terms and Conditions
+      </label>
+      <div class="terms-actions">
+        <button id="termsDecline" class="btn">Decline and sign out</button>
+        <button id="termsAccept" class="btn primary" disabled>Accept and continue</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- BUSY OVERLAY -->
@@ -974,11 +1009,14 @@ firebase.auth().onAuthStateChanged(user => {
     $('userChip').textContent = user.email || '';
     if (!started) {
       started = true;
-      start();
+      const email = (user.email || '').toLowerCase();
+      if (hasAcceptedTerms(email)) start();
+      else showTerms(email);
     }
   } else {
     $('appView').style.display = 'none';
     $('loginView').style.display = 'flex';
+    $('termsModal').classList.remove('show');
     started = false;
     stack = [];
     folderCache.clear();
@@ -1014,6 +1052,64 @@ async function start() {
     }
   }
 }
+
+// ============================================================
+// TERMS AND CONDITIONS
+// Change TERMS_VERSION (for example to '1.1') whenever the terms change,
+// so every user is asked to accept again.
+// ============================================================
+
+const TERMS_VERSION = '1.0';
+
+const TERMS_SECTIONS = [
+  { h: '1. Purpose', p: 'Altema Files is a private gallery for Altema Equipment and Transport Division staff. It gives access to vehicle documents, folders, plate and chassis information, expiry dates, a team chat and an AI assistant.' },
+  { h: '2. Authorised users', p: 'Access is limited to the Google accounts approved by Altema Equipment & Transport Division. Do not share your sign-in, and do not let anyone else use your account or your browser session.' },
+  { h: '3. Confidential information', p: 'Vehicle documents, plate and chassis numbers, licence and card details, and expiry records are company confidential. Do not copy, forward, publish or share them outside Altema, except as your job requires.' },
+  { h: '4. Personal data', p: 'Some documents include personal information about drivers, owners or staff. Use it only for your work, keep it secure, and do not store it in personal files or messages.' },
+  { h: '5. Printing and downloading', p: 'Print or download only what you need for your work. Delete downloaded copies when they are no longer required, and do not leave printed documents where others can see them.' },
+  { h: '6. Group chat', p: 'Keep messages work-related and respectful. Do not send offensive, personal or confidential material that does not belong in a work chat. Shared files are subject to the same rules as documents.' },
+  { h: '7. AI assistant', p: 'The AI assistant gives answers based on the company data and guide it is given. It can make mistakes. Always check important dates, numbers and decisions against the original document before acting on them.' },
+  { h: '8. Records and monitoring', p: 'Gallery activity, searches, downloads, chat messages and AI questions are recorded to keep the system secure and to support audit and management reporting.' },
+  { h: '9. Accuracy', p: 'Information comes from the company records. Altema Equipment & Transport Division does not guarantee that every document is complete or up to date. Report errors to the administrator so they can be corrected.' },
+  { h: '10. Changes and suspension', p: 'Altema Equipment & Transport Division may change these terms, add or remove features, or suspend any account at any time. You will be asked to accept updated terms when they change.' },
+  { h: '11. Contact', p: 'For questions about these terms or access, contact the gallery administrator, Prakash Budhathoki.' }
+];
+
+function termsKey(email) {
+  return 'terms:' + email + ':' + TERMS_VERSION;
+}
+
+function hasAcceptedTerms(email) {
+  return localStorage.getItem(termsKey(email)) === 'yes';
+}
+
+function showTerms(email) {
+  $('termsVersion').textContent = TERMS_VERSION;
+  $('termsBody').innerHTML = TERMS_SECTIONS.map(s =>
+    '<h3>' + esc(s.h) + '</h3><p>' + esc(s.p) + '</p>'
+  ).join('');
+  $('termsCheck').checked = false;
+  $('termsAccept').disabled = true;
+  $('termsModal').classList.add('show');
+  $('termsBody').scrollTop = 0;
+}
+
+$('termsCheck').addEventListener('change', e => {
+  $('termsAccept').disabled = !e.target.checked;
+});
+
+$('termsAccept').addEventListener('click', () => {
+  const user = firebase.auth().currentUser;
+  if (!user || !$('termsCheck').checked) return;
+  localStorage.setItem(termsKey(user.email.toLowerCase()), 'yes');
+  $('termsModal').classList.remove('show');
+  start();
+});
+
+$('termsDecline').addEventListener('click', () => {
+  $('termsModal').classList.remove('show');
+  firebase.auth().signOut();
+});
 
 // ============================================================
 // EXPIRY MAP (plate, dates, operation card, chassis per folder)
@@ -2046,7 +2142,7 @@ async function sendChatFile(file) {
   }
 }
 
-  // ============================================================
+// ============================================================
 // AI ASSISTANT
 // ============================================================
 
@@ -2102,7 +2198,7 @@ async function sendAi() {
     $('aiSend').disabled = false;
   }
 }
-  
+
 // ============================================================
 // EVENTS
 // ============================================================
