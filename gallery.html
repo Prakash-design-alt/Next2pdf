@@ -1098,10 +1098,23 @@ $('termsCheck').addEventListener('change', e => {
   $('termsAccept').disabled = !e.target.checked;
 });
 
-$('termsAccept').addEventListener('click', () => {
+$('termsAccept').addEventListener('click', async () => {
   const user = firebase.auth().currentUser;
   if (!user || !$('termsCheck').checked) return;
-  localStorage.setItem(termsKey(user.email.toLowerCase()), 'yes');
+
+  const email = user.email.toLowerCase();
+  $('termsAccept').disabled = true;
+
+  // Save the acceptance on the server first, so there is a record in the sheet
+  try {
+    await runServer('recordTermsAcceptance', TERMS_VERSION);
+  } catch (e) {
+    alert('Could not save your acceptance: ' + e.message + '\nPlease try again.');
+    $('termsAccept').disabled = false;
+    return;
+  }
+
+  localStorage.setItem(termsKey(email), 'yes');
   $('termsModal').classList.remove('show');
   start();
 });
