@@ -602,6 +602,15 @@ svg { display: block; }
 .chat-fab::before { display: none; }
 .chat-fab.has-new { background: var(--surface); box-shadow: none; }
 .chat-fab.has-new::before { display: none; }
+
+/* Equipment name box in the toolbar */
+.equip-box {
+  display: none; align-items: center; padding: 6px 10px;
+  border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px;
+  font-size: 13px; font-weight: 600; color: #334155; white-space: nowrap;
+  max-width: 340px; overflow: hidden; text-overflow: ellipsis;
+}
+.equip-box.show { display: inline-flex; }  
   
 </style>
 </head>
@@ -744,6 +753,7 @@ svg { display: block; }
       <button id="chassisCopy" class="chassis-copy">Copy chassis</button>
     </div>
     <span id="plateBox" class="plate-box"></span>
+    <span id="equipBox" class="equip-box"></span>    
     <span id="status" class="status"></span>
   </div>
 
@@ -1369,7 +1379,8 @@ function renderCrumbs() {
   updateChassisBox();
 }
 
-// Shows the chassis and plate of the open folder
+// Shows the chassis, plate and equipment name of the open folder
+  
 function updateChassisBox() {
   const info = stack.length > 1 && current() ? expiryMap[current().name] : null;
 
@@ -1386,8 +1397,15 @@ function updateChassisBox() {
   } else {
     $('plateBox').classList.remove('show');
   }
-}
 
+  if (info && info.equipment) {
+    $('equipBox').textContent = info.equipment;
+    $('equipBox').title = info.equipment;
+    $('equipBox').classList.add('show');
+  } else {
+    $('equipBox').classList.remove('show');
+  }
+}
 async function copyChassis() {
   const text = $('chassisText').textContent;
   if (!text) return;
@@ -1711,6 +1729,7 @@ function openFolder(f) {
   clearTimeout(searchTimer);
   $('searchInput').value = '';
   $('plateBox').classList.remove('show');
+  $('equipBox').classList.remove('show');  
   closeAllPanels();
   stack = [{ id: rootId, name: 'Home' }, { id: f.id, name: f.name }];
   loadCurrent();
@@ -1725,6 +1744,7 @@ async function doSearch() {
   $('crumbs').innerHTML = '<span class="crumb current">Search: ' + esc(term) + '</span>';
   $('chassisBox').classList.remove('show');
   $('plateBox').classList.remove('show');
+  $('equipBox').classList.remove('show');  
   $('backBtn').disabled = true;
   $('content').innerHTML = loaderHtml('Searching...');
   setStatus('');
