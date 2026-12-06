@@ -611,6 +611,12 @@ svg { display: block; }
   max-width: 340px; overflow: hidden; text-overflow: ellipsis;
 }
 .equip-box.show { display: inline-flex; }  
+
+/* Equipment name in search results */
+.result-equip {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px;
+  background: #f1f5f9; color: #334155; font-size: 12px; font-weight: 600; white-space: nowrap;
+}  
   
 </style>
 </head>
@@ -1715,6 +1721,7 @@ function folderResultRow(f, why) {
     '<div class="result-main">' +
       '<div class="result-name">' + esc(f.name) +
         (info.plate ? '<span class="tile-plate">' + esc(info.plate) + '</span>' : '') +
+        (info.equipment ? '<span class="result-equip">' + esc(info.equipment) + '</span>' : '') +
       '</div>' +
       '<div class="result-path">Matched by ' + esc(why.toLowerCase()) +
         (info.chassis ? ' · Chassis ' + esc(info.chassis) : '') +
