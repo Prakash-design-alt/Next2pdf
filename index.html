@@ -86,13 +86,14 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:var(--tside) minmax(
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .tg button{padding:9px 4px;font-size:.82rem}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:9px}
+.styles{display:flex;gap:6px}
 #ur{position:sticky;top:-14px;z-index:3;background:#fff;margin:-14px -14px -6px;padding:14px 14px 10px;border-bottom:1px solid var(--ln)}
 .sw{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
 .sw i{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px #cbd5e1}
 .sw i.on{box-shadow:0 0 0 2px var(--br)}
 .sw input{width:28px;height:28px}
 .bold-btn{font-weight:800;font-family:Georgia,serif}
-.bold-btn.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.ital-btn{font-style:italic;font-family:Georgia,serif}
 small{color:#6b7280;line-height:1.4;display:block}
 
 /* ---------- modals ---------- */
@@ -233,11 +234,14 @@ small{color:#6b7280;line-height:1.4;display:block}
       <div class="row">Stroke <input type="number" id="sw" value="3" min="1" max="30"></div>
       <div class="row">Font size <input type="number" id="fs" value="18" min="4" max="120"></div>
       <div class="row"><span>Text style</span>
-        <button id="bold" class="bold-btn" title="Bold text (applies to new text and the selected text)">B Bold</button>
+        <div class="styles">
+          <button id="bold" class="bold-btn" title="Bold (Ctrl+B)">B</button>
+          <button id="ital" class="ital-btn" title="Italic (Ctrl+I)">I</button>
+        </div>
       </div>
       <div class="row">Blur strength <input type="number" id="bl" value="8" min="3" max="40"></div>
       <div style="margin-bottom:8px">Highlight color<div id="hlc" class="sw"></div></div>
-      <small>To move a word, click it once and drag. To resize a word, drag the bottom-right corner. Double-click a word to edit its text.</small>
+      <small>To move a word, click it once and drag. To resize a word, drag the bottom-right corner. Double-click a word to edit its text. Bold and Italic apply to the selected word, or to new text you type next.</small>
     </div>
 
     <div>
@@ -392,7 +396,7 @@ if(fauth)fauth.onAuthStateChanged(applyUser);
 const SRC=[],LIB={};
 let pages=[],cur=0,tool='select',zoom=1,sel=null,undo=[],redo=[],pend=null,uid=0,name='document',rt=0,task=null,drag=null,st=null,before=null,mode=null,moved=false,rr=1,tedit=null;
 let hlc='#facc15';
-let boldNext=false;
+let boldNext=false,italNext=false;
 let mst=null,mb=null,applied=[0,0],tfs=null,gd=null,wT=null;
 const thc={},imgs={},DRAGT=['pen','hl','rect','ell','line','arrow','white','erase','blur'],WH=['img','rect','ell','hl','white','erase','blur'];
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,2600)};
@@ -400,7 +404,7 @@ const snap=()=>pages.map(p=>({...p,edits:structuredClone(p.edits)})),push=()=>{u
 const imgc=d=>imgs[d]||(imgs[d]=Object.assign(new Image(),{src:d,onload:()=>draw()}));
 const col=()=>$('#col').value,sw=()=>+$('#sw').value||3,fs=()=>+$('#fs').value||18;
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-const fontStr=(s,b)=>`${b?'bold ':''}${s}px Helvetica,Arial,sans-serif`;
+const fontStr=(s,b,i)=>`${i?'italic ':''}${b?'bold ':''}${s}px Helvetica,Arial,sans-serif`;
 const pt=ev=>{const r=ov.getBoundingClientRect();return[(ev.clientX-r.left)/zoom,(ev.clientY-r.top)/zoom]};
 
 /* ================= FILE NAME ================= */
@@ -544,7 +548,7 @@ function paint(x,e){
   x.save();x.strokeStyle=x.fillStyle=e.c;x.lineWidth=e.s;x.lineCap=x.lineJoin='round';
   const k=e.k;
   if(k=='text'){
-    x.font=fontStr(e.s,!!e.b);x.textBaseline='top';
+    x.font=fontStr(e.s,!!e.b,!!e.i);x.textBaseline='top';
     e.t.split('\n').forEach((l,i)=>x.fillText(l,e.x,e.y+i*e.s*1.2));
   }
   else if(k=='pen'){x.beginPath();e.p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));if(e.p.length==1)x.lineTo(e.p[0][0]+.1,e.p[0][1]);x.stroke()}
@@ -573,7 +577,7 @@ const arrowPts=e=>{const a=Math.atan2(e.y2-e.y,e.x2-e.x),h=e.s*3+8;return[.5,-.5
 function bb(e){
   const k=e.k;
   if(k=='text'){
-    mc.font=fontStr(e.s,!!e.b);const l=e.t.split('\n');
+    mc.font=fontStr(e.s,!!e.b,!!e.i);const l=e.t.split('\n');
     return{x:e.x,y:e.y,w:Math.max(...l.map(s=>mc.measureText(s).width)),h:l.length*e.s*1.2}
   }
   if(k=='pen'){const xs=e.p.map(q=>q[0]),ys=e.p.map(q=>q[1]),x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y}}
@@ -587,20 +591,22 @@ function mv(e,dx,dy){
 }
 
 /* ================= INLINE TEXT EDITOR ================= */
-const boldNow=()=>tedit&&tedit.e?!!tedit.e.b:boldNext;
+// current bold/italic state: from the box being edited or selected, otherwise the next-text setting
+const styleNow=k=>tedit&&tedit.e?!!tedit.e[k]:(k=='b'?boldNext:italNext);
 function sizeTa(){
   const s=parseFloat(ta.style.fontSize);
-  mc.font=fontStr(s/zoom,boldNow());
+  mc.font=fontStr(s/zoom,styleNow('b'),styleNow('i'));
   const l=ta.value.split('\n');
   ta.style.width=Math.max(90,Math.max(...l.map(t=>mc.measureText(t).width))*zoom+16)+'px';
   ta.style.height=l.length*s*1.2+4+'px';
-  ta.style.fontWeight=boldNow()?'bold':'normal';
+  ta.style.fontWeight=styleNow('b')?'bold':'normal';
+  ta.style.fontStyle=styleNow('i')?'italic':'normal';
 }
 function openText(x,y,e){
   commitText();tedit={e,x,y};const s=(e?e.s:fs())*zoom;
   ta.style.left=x*zoom+'px';ta.style.top=y*zoom+'px';ta.style.fontSize=s+'px';ta.style.color=e?e.c:col();
   ta.value=e?e.t:'';ta.hidden=false;sizeTa();setTimeout(()=>ta.focus(),0);
-  if(e){sel=e;$('#fs').value=Math.round(e.s);$('#bold').classList.toggle('on',!!e.b)}
+  if(e){sel=e;$('#fs').value=Math.round(e.s);syncStyleButtons(e)}
   draw();
 }
 function commitText(){
@@ -611,7 +617,7 @@ function commitText(){
     if(t.trim()){if(t!==e.t){push();e.t=t}}
     else{push();p.edits=p.edits.filter(z=>z!==e);sel=null}
   }
-  else if(t.trim()){push();p.edits.push({k:'text',x,y,t,c:col(),s:fs(),b:boldNext})}
+  else if(t.trim()){push();p.edits.push({k:'text',x,y,t,c:col(),s:fs(),b:boldNext,i:italNext})}
   draw();
 }
 ta.oninput=sizeTa;
@@ -658,19 +664,26 @@ function wUp(){
   wT=null;moved=false;draw();
 }
 
-/* Bold toggle: applies to the selected text box, or to the next text typed */
-function setBold(v){
-  boldNext=v;
-  $('#bold').classList.toggle('on',v);
-  if(sel&&sel.k=='text'){push();sel.b=v}
-  if(tedit&&tedit.e){tedit.e.b=v;sizeTa()}
+/* ================= BOLD / ITALIC ================= */
+function syncStyleButtons(e){
+  $('#bold').classList.toggle('on',e?!!e.b:boldNext);
+  $('#ital').classList.toggle('on',e?!!e.i:italNext);
+}
+// key is 'b' (bold) or 'i' (italic); applies to the selected or edited text box, and to the next text typed
+function setStyle(key,v){
+  if(key=='b')boldNext=v;else italNext=v;
+  if(sel&&sel.k=='text'){push();sel[key]=v}
+  if(tedit&&tedit.e){tedit.e[key]=v;sizeTa()}
+  syncStyleButtons(sel&&sel.k=='text'?sel:null);
   draw();
 }
-$('#bold').onclick=()=>{
-  const now=sel&&sel.k=='text'?!!sel.b:boldNext;
-  setBold(!now);
-  if(!sel||sel.k!='text')toast(boldNext?'Bold on for new text.':'Bold off.');
-};
+function toggleStyle(key){
+  const now=sel&&sel.k=='text'?!!sel[key]:(key=='b'?boldNext:italNext);
+  setStyle(key,!now);
+  if(!sel||sel.k!='text')toast(`${key=='b'?'Bold':'Italic'} ${!now?'on':'off'} for new text.`);
+}
+$('#bold').onclick=()=>toggleStyle('b');
+$('#ital').onclick=()=>toggleStyle('i');
 
 /* ================= RESIZE GRIP (purple square) ================= */
 const gtext=()=>tedit&&tedit.e?tedit.e:(sel&&sel.k=='text'?sel:null);
@@ -746,7 +759,7 @@ function useImg(d){
 function syncStyle(e){
   if(e&&e.k=='hl')hlSet(e.c);
   else if(e&&/^#[0-9a-f]{6}$/i.test(e.c||'')&&e.k!='erase')$('#col').value=e.c;
-  if(e&&e.k=='text'){$('#fs').value=Math.round(e.s);$('#bold').classList.toggle('on',!!e.b)}
+  if(e&&e.k=='text'){$('#fs').value=Math.round(e.s);syncStyleButtons(e)}
   else if(e&&e.s&&!['img','blur'].includes(e.k))$('#sw').value=Math.round(e.s);
 }
 const HLS=['#facc15','#22c55e','#ec4899','#3b82f6','#f97316','#8b5cf6','#ef4444','#06b6d4'];
@@ -1012,7 +1025,8 @@ document.onkeydown=e=>{
   else if(e.ctrlKey&&e.key=='z')doUndo();
   else if(e.ctrlKey&&e.key=='y')doRedo();
   else if(e.ctrlKey&&e.key=='d'){e.preventDefault();dup()}
-  else if(e.ctrlKey&&e.key.toLowerCase()=='b'&&sel&&sel.k=='text'){e.preventDefault();setBold(!sel.b)}
+  else if(e.ctrlKey&&e.key.toLowerCase()=='b'&&sel&&sel.k=='text'){e.preventDefault();toggleStyle('b')}
+  else if(e.ctrlKey&&e.key.toLowerCase()=='i'&&sel&&sel.k=='text'){e.preventDefault();toggleStyle('i')}
   else if(e.key=='Escape'){sel=null;rsel=null;setTool('select');draw()}
   else if(sel&&e.key.startsWith('Arrow')){
     e.preventDefault();const d=e.shiftKey?10:1;push();
@@ -1235,7 +1249,7 @@ async function applyOCR(){
       mc.font='100px Helvetica,Arial,sans-serif';
       const byW=100*W/Math.max(1,mc.measureText(t).width),s=Math.max(4,Math.min(byW,H/.85));
       boxes.push({k:'erase',x:X-1,y:Y-1,w:W+2,h:H+2,c:'#fff',s:1});
-      texts.push({k:'text',x:X,y:Y,t,c:'#000000',s:+s.toFixed(1),b:false});
+      texts.push({k:'text',x:X,y:Y,t,c:'#000000',s:+s.toFixed(1),b:false,i:false});
     }
     p.edits.push(...boxes,...texts);
     sel=null;
@@ -1261,7 +1275,13 @@ async function flat(p){
 async function save(){
   const{PDFDocument,rgb,degrees,StandardFonts,LineCapStyle}=PDFLib,out=await PDFDocument.create();
   const libs={};
-  const f=await out.embedFont(StandardFonts.Helvetica),fb=await out.embedFont(StandardFonts.HelveticaBold),ie={};
+  const fonts={
+    n:await out.embedFont(StandardFonts.Helvetica),
+    b:await out.embedFont(StandardFonts.HelveticaBold),
+    i:await out.embedFont(StandardFonts.HelveticaOblique),
+    bi:await out.embedFont(StandardFonts.HelveticaBoldOblique)
+  };
+  const ie={};
   const hex=h=>{const n=parseInt(h.slice(1),16);return rgb((n>>16)/255,((n>>8)&255)/255,(n&255)/255)};
   const wm=$('#wm').value.trim().replace(/[^\x20-\xFF]/g,'?'),pn=$('#pn').checked;
 
@@ -1285,7 +1305,7 @@ async function save(){
     for(const e of fl?[]:p.edits){
       const c=hex(e.c),k=e.k,b=bb(e);
       if(k=='text'){
-        const fnt=e.b?fb:f;
+        const fnt=e.b&&e.i?fonts.bi:e.b?fonts.b:e.i?fonts.i:fonts.n;
         e.t.replace(/[^\x20-\xFF\n]/g,'?').split('\n').forEach((l,j)=>g.drawText(l,{x:e.x,y:Y(e.y+e.s*.85+j*e.s*1.2),size:e.s,font:fnt,color:c}));
       }
       else if(k=='pen'){for(let j=1;j<e.p.length;j++)g.drawLine({start:{x:e.p[j-1][0],y:Y(e.p[j-1][1])},end:{x:e.p[j][0],y:Y(e.p[j][1])},thickness:e.s,color:c,lineCap:LineCapStyle.Round})}
@@ -1304,11 +1324,11 @@ async function save(){
       }
     }
     if(wm){
-      let sz=60;const w=fb.widthOfTextAtSize(wm,sz);if(w>p.w*1.1)sz*=p.w*1.1/w;
-      const W=fb.widthOfTextAtSize(wm,sz),th=Math.PI/4,hh=sz*.35;
-      g.drawText(wm,{x:p.w/2-(W/2*Math.cos(th)-hh*Math.sin(th)),y:H/2-(W/2*Math.sin(th)+hh*Math.cos(th)),size:sz,font:fb,color:rgb(.5,.5,.5),opacity:.2,rotate:degrees(45)});
+      let sz=60;const w=fonts.b.widthOfTextAtSize(wm,sz);if(w>p.w*1.1)sz*=p.w*1.1/w;
+      const W=fonts.b.widthOfTextAtSize(wm,sz),th=Math.PI/4,hh=sz*.35;
+      g.drawText(wm,{x:p.w/2-(W/2*Math.cos(th)-hh*Math.sin(th)),y:H/2-(W/2*Math.sin(th)+hh*Math.cos(th)),size:sz,font:fonts.b,color:rgb(.5,.5,.5),opacity:.2,rotate:degrees(45)});
     }
-    if(pn)g.drawText(`${i+1} / ${pages.length}`,{x:p.w/2-18,y:18,size:10,font:f,color:rgb(.3,.3,.3)});
+    if(pn)g.drawText(`${i+1} / ${pages.length}`,{x:p.w/2-18,y:18,size:10,font:fonts.n,color:rgb(.3,.3,.3)});
   }
   return out.save();
 }
