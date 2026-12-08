@@ -557,6 +557,24 @@ svg { display: block; }
   .ai-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
   .chat-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
 }
+
+/* Mobile header: wrap instead of running off the screen */
+html, body { max-width: 100%; overflow-x: hidden; }
+@media (max-width: 720px) {
+  .topbar { flex-wrap: wrap; row-gap: 10px; padding: 10px 12px; }
+  .brand { display: none; }
+  .search { order: 1; max-width: none; flex: 1 1 100%; }
+  .top-actions {
+    order: 2; margin-left: 0; width: 100%;
+    flex-wrap: wrap; justify-content: flex-start; gap: 8px;
+  }
+  .top-actions .direct-link { font-size: 12px; padding: 8px 10px; }
+  .user-chip { display: none; }
+  .toolbar { padding: 10px 12px 4px; gap: 8px; }
+  .status { margin-left: 0; width: 100%; }
+  .content { padding-left: 12px; padding-right: 12px; }
+}
+  
 </style>
 </head>
 
@@ -1007,6 +1025,8 @@ firebase.auth().onAuthStateChanged(user => {
       else showTerms(email);
     }
   } else {
+    localStorage.removeItem('rootList');
+    localStorage.removeItem('expiryMap');    
     $('appView').style.display = 'none';
     $('loginView').style.display = 'flex';
     $('termsModal').classList.remove('show');
@@ -1032,22 +1052,37 @@ $('logoutBtn').onclick = () => {
   firebase.auth().signOut();
 };
 
+function cacheGet(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+}
+function cacheSet(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+  
 async function start() {
-  $('content').innerHTML = loaderHtml('Loading, please wait...');
+  // Show the saved folder list straight away (from this phone's storage)
+  rootId = cacheGet('rootId');
+  expiryMap = cacheGet('expiryMap') || {};
+  if (rootId) {
+    stack = [{ id: rootId, name: 'Home' }];
+    loadCurrent();
+  } else {
+    $('content').innerHTML = loaderHtml('Loading, please wait...');
+  }
+
   try {
-    rootId = await runServer('getRootId');
+    const id = await runServer('getRootId');
+    if (id !== rootId) {
+      rootId = id;
+      cacheSet('rootId', id);
+      stack = [{ id: rootId, name: 'Home' }];
+      loadCurrent();
+    }
     if (!sessionStorage.getItem('deviceLogged')) {
       runServer('recordDevice', DEVICE)
         .then(() => sessionStorage.setItem('deviceLogged', '1'))
         .catch(() => {});
     }
-    stack = [{ id: rootId, name: 'Home' }];
-    loadCurrent();
-    loadExpiryMap();
-    loadChanges();
-    loadExpiring();
-    loadUpd();
-    pollChat(false);
   } catch (e) {
     $('content').innerHTML = '';
     if (String(e.message).indexOf('Access denied') !== -1) {
@@ -1056,7 +1091,17 @@ async function start() {
     } else {
       setStatus('Error: ' + e.message);
     }
+    return;
   }
+
+  // Less urgent data loads after the folder list is on screen
+  setTimeout(() => {
+    loadExpiryMap();
+    loadExpiring();
+    loadUpd();
+    loadChanges();
+    pollChat(false);
+  }, 300);
 }
 
 // ============================================================
@@ -1138,6 +1183,7 @@ $('termsDecline').addEventListener('click', () => {
 async function loadExpiryMap() {
   try {
     expiryMap = await runServer('getExpiryMap');
+    cacheSet('expiryMap', expiryMap);    
     applyExpiryTips();
     updateChassisBox();
   } catch (e) {
@@ -1399,7 +1445,7 @@ function loadCurrent() {
   const id = current().id;
   renderCrumbs();
 
-  const cached = folderCache.get(id);
+  const cached = folderCache.get(id) || (id === rootId ? cacheGet('rootList') : null);
   if (cached) {
     render(cached);
   } else {
@@ -1410,6 +1456,7 @@ function loadCurrent() {
   runServer('listFolder', id)
     .then(res => {
       folderCache.set(id, res);
+      if (id === rootId) cacheSet('rootList', res);
       if (current().id === id) render(res);
     })
     .catch(e => {
@@ -1419,7 +1466,6 @@ function loadCurrent() {
       }
     });
 }
-
 // Refresh: dots on screen, reloads in the same place, then blinks twice
 async function refreshCurrent() {
   const btn = $('reloadBtn');
@@ -2300,10 +2346,10 @@ $('chatList').addEventListener('click', e => {
   }
 });
 
-// Check for new chat messages every 5 seconds, even when the chat panel is closed
+// Check for new chat messages every 20 seconds when the chat panel is closed
 setInterval(() => {
   if (!$('chatPanel').classList.contains('show')) pollChat(false);
-}, 5000);
+}, 20000);
 </script>
 </body>
 </html>
