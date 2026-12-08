@@ -995,9 +995,14 @@ async function onGoogleCredential(resp) {
 }
 
 // Shows the Google button, and signs in straight away if one Google account is active on this device
+let gsiTries = 0;
 function initGoogleSignIn() {
   if (!window.google || !google.accounts || !google.accounts.id) {
-    setTimeout(initGoogleSignIn, 300);
+    if (++gsiTries > 40) {
+      $('loginErr').textContent = 'Google sign-in could not load. Turn off content blockers and cookie blocking for this site, then reload.';
+      return;
+    }
+    setTimeout(initGoogleSignIn, 250);
     return;
   }
   google.accounts.id.initialize({
