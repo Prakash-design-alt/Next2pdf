@@ -46,13 +46,7 @@ svg { display: block; }
 }
 .login-card h1 { font-size: 22px; margin: 0 0 6px; }
 .login-card p { margin: 0 0 26px; color: var(--muted); font-size: 14px; }
-.google-btn {
-  width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
-  padding: 12px; border: 1px solid var(--border); border-radius: 10px;
-  background: #fff; color: var(--text); font-weight: 600; font-size: 15px;
-  transition: background .15s, box-shadow .15s;
-}
-.google-btn:hover { background: var(--surface-2); box-shadow: var(--shadow); }
+.gsi-wrap { display: flex; justify-content: center; min-height: 44px; }
 .login-err { color: #dc2626; font-size: 13px; min-height: 18px; margin-top: 14px; }
 
 /* App shell */
@@ -116,7 +110,7 @@ svg { display: block; }
 }
 .bell-badge.show { display: flex; }
 
-/* UPD Expiry button (text + calendar icon) */
+/* UPD Expiry button */
 .upd-btn {
   position: relative; height: 40px; padding: 0 12px; border-radius: 10px;
   border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e;
@@ -146,22 +140,32 @@ svg { display: block; }
 .notif-name { word-break: break-word; }
 .exp-legend { padding: 8px 16px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); }
 
-/* Expiring items (used by the expiry and UPD lists) */
-.exp-item {
-  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px;
-  padding: 10px 16px; border-bottom: 1px solid var(--border);
-  border-left: 4px solid transparent; font-size: 13px; cursor: pointer;
+/* Expiry lists */
+.split { display: grid; grid-template-columns: 1fr 1fr; }
+.split-col { min-width: 0; }
+.split-col + .split-col { border-left: 1px solid var(--border); }
+.split-head {
+  padding: 8px 12px; font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--border);
 }
-.exp-item:hover { filter: brightness(0.97); }
-.exp-item:last-child { border-bottom: none; }
-.exp-item.expired { border-left-color: #dc2626; background: #fff5f5; }
-.exp-item.soon { border-left-color: #f59e0b; background: #fffbeb; }
-.exp-at { font-weight: 700; }
-.exp-date { font-weight: 600; text-align: right; white-space: nowrap; }
-.exp-doc { color: var(--muted); font-size: 12px; }
-.exp-state { font-size: 12px; text-align: right; white-space: nowrap; }
-.exp-item.expired .exp-state, .exp-item.expired .exp-date { color: #b91c1c; }
-.exp-item.soon .exp-state, .exp-item.soon .exp-date { color: #b45309; }
+.split-head.soon { color: #b45309; background: #fffbeb; }
+.split-head.expired { color: #b91c1c; background: #fff5f5; }
+.col-item { padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; }
+.col-item:hover { filter: brightness(0.97); }
+.col-item:last-child { border-bottom: none; }
+.col-item.soon { border-left: 3px solid #f59e0b; background: #fffbeb; }
+.col-item.expired { border-left: 3px solid #dc2626; background: #fff5f5; }
+.col-at { font-weight: 700; }
+.col-doc { font-size: 11px; color: var(--muted); }
+.col-date { font-weight: 600; margin-top: 2px; }
+.col-state { font-size: 11px; margin-top: 1px; }
+.col-item.soon .col-date, .col-item.soon .col-state { color: #b45309; }
+.col-item.expired .col-date, .col-item.expired .col-state { color: #b91c1c; }
+.col-empty { padding: 12px; font-size: 12px; color: var(--muted); }
+@media (max-width: 720px) {
+  .split { grid-template-columns: 1fr; }
+  .split-col + .split-col { border-left: none; border-top: 1px solid var(--border); }
+}
 
 /* Ticker */
 .ticker {
@@ -191,7 +195,7 @@ svg { display: block; }
 .crumb-sep { color: #cbd5e1; }
 .status { margin-left: auto; font-size: 13px; color: var(--muted); }
 
-/* Chassis and plate boxes */
+/* Chassis, plate and equipment boxes */
 .chassis-box {
   display: none; align-items: center; gap: 8px; padding: 6px 10px;
   border: 1px solid #bfdbfe; background: #eff6ff; border-radius: 10px; font-size: 13px;
@@ -213,9 +217,20 @@ svg { display: block; }
   font-size: 13px; font-weight: 600; color: #7c3aed; white-space: nowrap;
 }
 .plate-box.show { display: inline-flex; }
+.equip-box {
+  display: none; align-items: center; padding: 6px 10px;
+  border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px;
+  font-size: 13px; font-weight: 600; color: #334155; white-space: nowrap;
+  max-width: 340px; overflow: hidden; text-overflow: ellipsis;
+}
+.equip-box.show { display: inline-flex; }
 .tile-plate {
   color: #a78bfa; font-weight: 500; font-size: 12px; white-space: nowrap;
   margin-left: 8px; opacity: 0.75;
+}
+.result-equip {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px;
+  background: #f1f5f9; color: #334155; font-size: 12px; font-weight: 600; white-space: nowrap;
 }
 
 /* Loading */
@@ -340,38 +355,27 @@ svg { display: block; }
   max-width: 100%; max-height: 100%; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.25);
 }
 
-/* Drive Group Chat button */
+/* Group Chat button (icon only) */
 .chat-fab {
-  position: relative; display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 14px 8px 10px; border: none; border-radius: 12px; color: #fff;
-  font-weight: 600; font-size: 14px; white-space: nowrap;
-  background: linear-gradient(135deg, #2563eb, #7c3aed);
-  box-shadow: 0 6px 18px rgba(124,58,237,.35);
-  transition: transform .15s, box-shadow .15s;
+  position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  width: 40px; height: 40px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
 }
-.chat-fab:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(124,58,237,.45); }
-.chat-fab::before {
-  content: ''; position: absolute; inset: -4px; border-radius: 16px;
-  border: 2px solid rgba(124,58,237,.5); pointer-events: none;
-  animation: chatRing 2.2s ease-out infinite;
+.chat-fab:hover { background: var(--surface-2); }
+.chat-fab-ico {
+  background: #fff; border-radius: 50%; width: 30px; height: 30px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,.15);
 }
-.chat-fab-ico { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; }
-.chat-fab.has-new {
-  background: linear-gradient(135deg, #16a34a, #22c55e);
-  box-shadow: 0 6px 18px rgba(34,197,94,.45);
-}
-.chat-fab.has-new::before { border-color: rgba(34,197,94,.6); }
+.chat-fab.has-new { border-color: #86efac; }
 .chat-badge {
   position: absolute; top: -10px; right: -8px; display: none;
   min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
   background: #dc2626; color: #fff; font-size: 12px; font-weight: 700;
   align-items: center; justify-content: center;
   box-shadow: 0 0 0 2px #fff; z-index: 5;
-  animation: chatPop .4s ease;
 }
 .chat-badge.show { display: flex; }
-@keyframes chatRing { 0% { opacity: .9; transform: scale(.92); } 100% { opacity: 0; transform: scale(1.25); } }
-@keyframes chatPop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
 
 /* Drive Group Chat panel */
 .chat-panel {
@@ -442,7 +446,68 @@ svg { display: block; }
 }
 .chat-input-row input:focus { border-color: var(--primary); background: #fff; }
 
-/* Refresh: spinner on the button and bouncing dots on screen */
+/* AI assistant */
+.ai-fab {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px;
+  border-radius: 10px; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e;
+  font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.ai-fab:hover { background: #ccfbf1; }
+.ai-panel {
+  position: fixed; left: 20px; bottom: 20px; width: 360px; height: 460px; z-index: 150;
+  display: none; flex-direction: column; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 18px 50px rgba(15,23,42,.25);
+  overflow: hidden;
+}
+.ai-panel.show { display: flex; }
+.ai-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, #0f766e, #14b8a6);
+}
+.ai-x { border: none; background: none; color: #fff; font-size: 22px; line-height: 1; padding: 0 4px; }
+.ai-list {
+  flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column;
+  gap: 8px; background: #f0fdfa;
+}
+.ai-msg {
+  max-width: 85%; padding: 8px 10px; border-radius: 12px; font-size: 13px;
+  line-height: 1.45; white-space: pre-wrap; word-break: break-word;
+}
+.ai-msg.bot { align-self: flex-start; background: #fff; border: 1px solid #ccfbf1; }
+.ai-msg.me { align-self: flex-end; background: #ccfbf1; }
+.ai-typing { color: var(--muted); font-style: italic; }
+.ai-input-row { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--border); }
+.ai-input-row input {
+  flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: var(--surface-2); outline: none;
+}
+.ai-input-row input:focus { border-color: #14b8a6; background: #fff; }
+
+/* Terms and Conditions */
+.terms-modal {
+  position: fixed; inset: 0; z-index: 300; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+  background: rgba(15,23,42,.65);
+}
+.terms-modal.show { display: flex; }
+.terms-card {
+  width: 100%; max-width: 640px; max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.terms-head { padding: 18px 22px; border-bottom: 1px solid var(--border); }
+.terms-head h2 { margin: 0; font-size: 20px; }
+.terms-head small { color: var(--muted); font-size: 12px; }
+.terms-body { padding: 16px 22px; overflow-y: auto; font-size: 13px; line-height: 1.6; color: var(--text); }
+.terms-body h3 { font-size: 14px; margin: 14px 0 4px; }
+.terms-body p { margin: 0 0 6px; }
+.terms-foot { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+.terms-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.terms-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.terms-actions button { padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.terms-actions button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Refresh */
 #reloadBtn.spinning svg { animation: spin .8s linear infinite; }
 #reloadBtn:disabled { cursor: wait; }
 .refresh-loader {
@@ -486,138 +551,12 @@ svg { display: block; }
   }
   .notif-head { font-size: 14px; }
   .exp-item { padding: 12px 14px; }
-  .chat-fab-label { display: none; }
-  .chat-fab { padding: 8px; }
   .upd-btn-label { display: none; }
   .upd-btn { padding: 0 10px; }
-  .chat-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
-}
-
-/* Split expiry lists: expiring soon (left) and expired (right) */
-.split { display: grid; grid-template-columns: 1fr 1fr; }
-.split-col { min-width: 0; }
-.split-col + .split-col { border-left: 1px solid var(--border); }
-.split-head {
-  padding: 8px 12px; font-size: 12px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--border);
-}
-.split-head.soon { color: #b45309; background: #fffbeb; }
-.split-head.expired { color: #b91c1c; background: #fff5f5; }
-.col-item { padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; }
-.col-item:hover { filter: brightness(0.97); }
-.col-item:last-child { border-bottom: none; }
-.col-item.soon { border-left: 3px solid #f59e0b; background: #fffbeb; }
-.col-item.expired { border-left: 3px solid #dc2626; background: #fff5f5; }
-.col-at { font-weight: 700; }
-.col-doc { font-size: 11px; color: var(--muted); }
-.col-date { font-weight: 600; margin-top: 2px; }
-.col-state { font-size: 11px; margin-top: 1px; }
-.col-item.soon .col-date, .col-item.soon .col-state { color: #b45309; }
-.col-item.expired .col-date, .col-item.expired .col-state { color: #b91c1c; }
-.col-empty { padding: 12px; font-size: 12px; color: var(--muted); }
-@media (max-width: 720px) {
-  .split { grid-template-columns: 1fr; }
-  .split-col + .split-col { border-left: none; border-top: 1px solid var(--border); }
-}
-
-/* AI assistant */
-.ai-fab {
-  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px;
-  border-radius: 10px; border: 1px solid #99f6e4; background: #f0fdfa; color: #0f766e;
-  font-size: 13px; font-weight: 700; white-space: nowrap;
-}
-.ai-fab:hover { background: #ccfbf1; }
-.ai-panel {
-  position: fixed; left: 20px; bottom: 20px; width: 360px; height: 460px; z-index: 150;
-  display: none; flex-direction: column; background: var(--surface);
-  border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 18px 50px rgba(15,23,42,.25);
-  overflow: hidden;
-}
-.ai-panel.show { display: flex; }
-.ai-head {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 12px 16px; font-weight: 700; color: #fff;
-  background: linear-gradient(135deg, #0f766e, #14b8a6);
-}
-.ai-x { border: none; background: none; color: #fff; font-size: 22px; line-height: 1; padding: 0 4px; }
-.ai-list {
-  flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column;
-  gap: 8px; background: #f0fdfa;
-}
-.ai-msg {
-  max-width: 85%; padding: 8px 10px; border-radius: 12px; font-size: 13px;
-  line-height: 1.45; white-space: pre-wrap; word-break: break-word;
-}
-.ai-msg.bot { align-self: flex-start; background: #fff; border: 1px solid #ccfbf1; }
-.ai-msg.me { align-self: flex-end; background: #ccfbf1; }
-.ai-typing { color: var(--muted); font-style: italic; }
-.ai-input-row { display: flex; gap: 6px; padding: 10px; border-top: 1px solid var(--border); }
-.ai-input-row input {
-  flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px;
-  border: 1px solid var(--border); background: var(--surface-2); outline: none;
-}
-.ai-input-row input:focus { border-color: #14b8a6; background: #fff; }
-@media (max-width: 720px) {
   .ai-fab-label { display: none; }
   .ai-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
+  .chat-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
 }
-
-/* Terms and Conditions screen */
-.terms-modal {
-  position: fixed; inset: 0; z-index: 300; display: none;
-  align-items: center; justify-content: center; padding: 16px;
-  background: rgba(15,23,42,.65);
-}
-.terms-modal.show { display: flex; }
-.terms-card {
-  width: 100%; max-width: 640px; max-height: 90vh; display: flex; flex-direction: column;
-  background: var(--surface); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
-}
-.terms-head { padding: 18px 22px; border-bottom: 1px solid var(--border); }
-.terms-head h2 { margin: 0; font-size: 20px; }
-.terms-head small { color: var(--muted); font-size: 12px; }
-.terms-body { padding: 16px 22px; overflow-y: auto; font-size: 13px; line-height: 1.6; color: var(--text); }
-.terms-body h3 { font-size: 14px; margin: 14px 0 4px; }
-.terms-body p { margin: 0 0 6px; }
-.terms-foot { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
-.terms-check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.terms-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
-.terms-actions button { padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
-.terms-actions button:disabled { opacity: .45; cursor: not-allowed; }
-
-  /* Group Chat icon: two speech bubbles (static) */
-.chat-fab-ico {
-  background: #fff; border-radius: 50%; width: 30px; height: 30px;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 6px rgba(0,0,0,.15);
-}
-
-/* Group Chat: icon only, plain button like the others */
-.chat-fab {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  box-shadow: none; width: 40px; height: 40px; padding: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-.chat-fab:hover { transform: none; box-shadow: none; background: var(--surface-2); }
-.chat-fab::before { display: none; }
-.chat-fab.has-new { background: var(--surface); box-shadow: none; }
-.chat-fab.has-new::before { display: none; }
-
-/* Equipment name box in the toolbar */
-.equip-box {
-  display: none; align-items: center; padding: 6px 10px;
-  border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px;
-  font-size: 13px; font-weight: 600; color: #334155; white-space: nowrap;
-  max-width: 340px; overflow: hidden; text-overflow: ellipsis;
-}
-.equip-box.show { display: inline-flex; }  
-
-/* Equipment name in search results */
-.result-equip {
-  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px;
-  background: #f1f5f9; color: #334155; font-size: 12px; font-weight: 600; white-space: nowrap;
-}  
-  
 </style>
 </head>
 
@@ -633,19 +572,7 @@ svg { display: block; }
     </div>
     <h1>Altema Files</h1>
     <p>Sign in with your approved Google account to continue.</p>
-    <div id="quickLogin" class="quick-login" style="display:none">
-      <button id="quickBtn" class="google-btn quick-btn">Continue as <span id="quickEmail"></span></button>
-      <div class="or-line">or</div>
-    </div>    
-    <button id="googleBtn" class="google-btn">
-      <svg width="18" height="18" viewBox="0 0 48 48">
-        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.3l7.8 6C12.3 13.3 17.7 9.5 24 9.5z"/>
-        <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4 7.1-10 7.1-17.5z"/>
-        <path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.7l7.8-6z"/>
-        <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-3.8-13.6-9.3l-7.8 6C6.5 42.6 14.6 48 24 48z"/>
-      </svg>
-      Sign in with Google
-    </button>
+    <div id="gsiBtn" class="gsi-wrap"></div>
     <div id="loginErr" class="login-err"></div>
   </div>
 </div>
@@ -672,6 +599,7 @@ svg { display: block; }
 
     <div class="top-actions">
       <button id="aiBtn" class="ai-fab" title="Ask AI">🤖 <span class="ai-fab-label">Ask AI</span></button>
+
       <!-- Drive Group Chat button -->
       <button id="chatBtn" class="chat-fab" title="Drive Group Chat">
         <span class="chat-fab-ico">
@@ -763,7 +691,7 @@ svg { display: block; }
       <button id="chassisCopy" class="chassis-copy">Copy chassis</button>
     </div>
     <span id="plateBox" class="plate-box"></span>
-    <span id="equipBox" class="equip-box"></span>    
+    <span id="equipBox" class="equip-box"></span>
     <span id="status" class="status"></span>
   </div>
 
@@ -860,6 +788,7 @@ svg { display: block; }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 
 <script>
 // ============================================================
@@ -913,6 +842,7 @@ let tipEl = null;
 let chatTimer = null;
 let chatMsgs = [];
 let chatReads = {};
+let aiLastAt = '';
 const folderCache = new Map();
 
 const EMOJIS = ['😀','😂','😍','😎','👍','🙏','❤️','🔥','✅','🎉','🚗','📄','📎','⚠️','👏','😊'];
@@ -950,7 +880,7 @@ function closeAllPanels() {
   $('updPanel').classList.remove('show');
 }
 
-// Describes this browser and device, for example "Desktop - Windows - Chrome"
+// Describes this browser and device, for example "Mobile - Android - Chrome"
 function describeDevice() {
   const ua = navigator.userAgent || '';
   let os = 'Unknown OS';
@@ -973,7 +903,6 @@ function describeDevice() {
 
 const DEVICE = describeDevice();
 
-  
 // ============================================================
 // SERVER REQUEST
 // ============================================================
@@ -1024,71 +953,62 @@ async function runServer(fn, ...args) {
 }
 
 // ============================================================
-// LOGIN
+// LOGIN (Google Identity Services: no redirect, one tap)
 // ============================================================
+
+const GOOGLE_WEB_CLIENT_ID = '795538288432-j0vgiqrleod5ui7p41hfajdenqvj186f.apps.googleusercontent.com';
 
 function friendlyError(e) {
   const c = e && e.code ? e.code : '';
-  if (c === 'auth/popup-blocked') return 'The sign-in window was blocked. Allow pop-ups for this page and try again.';
-  if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return '';
   if (c === 'auth/network-request-failed') return 'Network error. Check your connection.';
   return e && e.message ? e.message : 'Sign-in failed. Please try again.';
 }
 
-const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
-
-function startSignIn(hint) {
+// Called when Google returns a signed-in account
+async function onGoogleCredential(resp) {
   $('loginErr').textContent = '';
-  const provider = new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters(hint ? { login_hint: hint } : { prompt: 'select_account' });
-
-  const failed = e => { $('loginErr').textContent = friendlyError(e); };
-  if (isMobile) {
-    firebase.auth().signInWithRedirect(provider).catch(failed);
-  } else {
-    firebase.auth().signInWithPopup(provider).catch(failed);
+  try {
+    const cred = firebase.auth.GoogleAuthProvider.credential(resp.credential);
+    await firebase.auth().signInWithCredential(cred);
+    // onAuthStateChanged takes over from here
+  } catch (e) {
+    $('loginErr').textContent = friendlyError(e);
   }
 }
 
-$('googleBtn').onclick = () => startSignIn(null);
-
-function renderQuickLogin() {
-  const saved = localStorage.getItem('lastEmail');
-  if (saved) {
-    $('quickEmail').textContent = saved;
-    $('quickLogin').style.display = 'block';
-  } else {
-    $('quickLogin').style.display = 'none';
+// Shows the Google button, and signs in straight away if one Google account is active on this device
+function initGoogleSignIn() {
+  if (!window.google || !google.accounts || !google.accounts.id) {
+    setTimeout(initGoogleSignIn, 300);
+    return;
   }
+  google.accounts.id.initialize({
+    client_id: GOOGLE_WEB_CLIENT_ID,
+    callback: onGoogleCredential,
+    auto_select: true,
+    cancel_on_tap_outside: false
+  });
+  google.accounts.id.renderButton($('gsiBtn'), {
+    theme: 'outline', size: 'large', text: 'signin_with', shape: 'rectangular', width: 300
+  });
+  google.accounts.id.prompt();
 }
-
-$('quickBtn').onclick = () => startSignIn(localStorage.getItem('lastEmail'));
-
-// Keep the user signed in on this browser, even after the tab or phone restarts
-firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL)
-  .then(() => firebase.auth().getRedirectResult())
-  .catch(e => { if (e && e.code) $('loginErr').textContent = friendlyError(e); });
-
-renderQuickLogin();
-
-$('logoutBtn').onclick = () => firebase.auth().signOut();
 
 firebase.auth().onAuthStateChanged(user => {
-  if (user) { 
-    localStorage.setItem('lastEmail', (user.email || '').toLowerCase());
+  if (user) {
+    const email = (user.email || '').toLowerCase();
+    localStorage.setItem('lastEmail', email);
     $('loginView').style.display = 'none';
     $('appView').style.display = 'block';
     $('userChip').textContent = user.email || '';
     if (!started) {
       started = true;
-      const email = (user.email || '').toLowerCase();
       if (hasAcceptedTerms(email)) start();
       else showTerms(email);
     }
   } else {
     $('appView').style.display = 'none';
     $('loginView').style.display = 'flex';
-    renderQuickLogin();    
     $('termsModal').classList.remove('show');
     started = false;
     stack = [];
@@ -1098,11 +1018,19 @@ firebase.auth().onAuthStateChanged(user => {
     $('crumbs').innerHTML = '';
     $('chassisBox').classList.remove('show');
     $('plateBox').classList.remove('show');
+    $('equipBox').classList.remove('show');
     closeAllPanels();
     closeChat();
     setStatus('');
+    initGoogleSignIn();
   }
 });
+
+// Sign out, and stop Google from signing the same account straight back in
+$('logoutBtn').onclick = () => {
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
+  firebase.auth().signOut();
+};
 
 async function start() {
   $('content').innerHTML = loaderHtml('Loading, please wait...');
@@ -1112,7 +1040,7 @@ async function start() {
       runServer('recordDevice', DEVICE)
         .then(() => sessionStorage.setItem('deviceLogged', '1'))
         .catch(() => {});
-    }    
+    }
     stack = [{ id: rootId, name: 'Home' }];
     loadCurrent();
     loadExpiryMap();
@@ -1134,7 +1062,7 @@ async function start() {
 // ============================================================
 // TERMS AND CONDITIONS
 // Change TERMS_VERSION (for example to '1.1') whenever the terms change,
-// so every user is asked to accept again.
+// so every user is asked to accept again. Keep it equal to TERMS_VERSION_SERVER in Code.gs.
 // ============================================================
 
 const TERMS_VERSION = '1.0';
@@ -1183,7 +1111,7 @@ $('termsAccept').addEventListener('click', async () => {
   const email = user.email.toLowerCase();
   $('termsAccept').disabled = true;
 
-  // Save the acceptance on the server first, so there is a record in the sheet
+  // Save the acceptance on the server first, so there is a record in the Terms Log
   try {
     await runServer('recordTermsAcceptance', TERMS_VERSION);
   } catch (e) {
@@ -1199,11 +1127,12 @@ $('termsAccept').addEventListener('click', async () => {
 
 $('termsDecline').addEventListener('click', () => {
   $('termsModal').classList.remove('show');
+  if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
   firebase.auth().signOut();
 });
 
 // ============================================================
-// EXPIRY MAP (plate, dates, operation card, chassis per folder)
+// EXPIRY MAP (plate, dates, operation card, chassis, equipment per folder)
 // ============================================================
 
 async function loadExpiryMap() {
@@ -1234,7 +1163,7 @@ function describeDays(days) {
 function expRowsHtml(items) {
   if (!items.length) return '<div class="col-empty">Nothing to show.</div>';
 
-  // Sorted by date, earliest first (most negative days first for expired items)
+  // Sorted by date, earliest first
   const soon = items.filter(i => i.status !== 'expired').sort((a, b) => a.days - b.days);
   const expd = items.filter(i => i.status === 'expired').sort((a, b) => a.days - b.days);
 
@@ -1420,7 +1349,6 @@ function renderCrumbs() {
 }
 
 // Shows the chassis, plate and equipment name of the open folder
-  
 function updateChassisBox() {
   const info = stack.length > 1 && current() ? expiryMap[current().name] : null;
 
@@ -1446,6 +1374,7 @@ function updateChassisBox() {
     $('equipBox').classList.remove('show');
   }
 }
+
 async function copyChassis() {
   const text = $('chassisText').textContent;
   if (!text) return;
@@ -1491,7 +1420,7 @@ function loadCurrent() {
     });
 }
 
-// Refresh: shows a dots spinner on screen, reloads in the same place, then blinks twice
+// Refresh: dots on screen, reloads in the same place, then blinks twice
 async function refreshCurrent() {
   const btn = $('reloadBtn');
   if (btn.classList.contains('spinning')) return;
@@ -1530,7 +1459,6 @@ async function refreshCurrent() {
     btn.disabled = false;
   }
 
-  // Blink the screen twice to show it has refreshed
   wrap.classList.remove('blink-twice');
   void wrap.offsetWidth;
   wrap.classList.add('blink-twice');
@@ -1770,7 +1698,7 @@ function openFolder(f) {
   clearTimeout(searchTimer);
   $('searchInput').value = '';
   $('plateBox').classList.remove('show');
-  $('equipBox').classList.remove('show');  
+  $('equipBox').classList.remove('show');
   closeAllPanels();
   stack = [{ id: rootId, name: 'Home' }, { id: f.id, name: f.name }];
   loadCurrent();
@@ -1785,7 +1713,7 @@ async function doSearch() {
   $('crumbs').innerHTML = '<span class="crumb current">Search: ' + esc(term) + '</span>';
   $('chassisBox').classList.remove('show');
   $('plateBox').classList.remove('show');
-  $('equipBox').classList.remove('show');  
+  $('equipBox').classList.remove('show');
   $('backBtn').disabled = true;
   $('content').innerHTML = loaderHtml('Searching...');
   setStatus('');
@@ -2267,8 +2195,6 @@ function toggleAi() {
     $('aiInput').focus();
   }
 }
-
-let aiLastAt = '';
 
 async function sendAi() {
   const input = $('aiInput');
