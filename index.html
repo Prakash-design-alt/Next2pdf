@@ -77,7 +77,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:var(--tside) minmax(
 #pg{display:block;background:#fff}
 #ov{position:absolute;left:0;top:0;touch-action:none}
 #ti{position:absolute;z-index:5;background:rgba(255,255,255,.95);border:1px dashed var(--br);outline:0;resize:none;padding:0;margin:0;font-family:Helvetica,Arial,sans-serif;line-height:1.2;overflow:hidden;white-space:pre;min-width:90px}
-#tgrip{position:absolute;z-index:6;width:14px;height:14px;background:#6366f1;border:2px solid #fff;border-radius:3px;cursor:nwse-resize;box-shadow:0 0 0 1px #4338ca;transform:translate(-50%,-50%);touch-action:none}
+#tgrip{position:absolute;z-index:6;width:18px;height:18px;background:#6366f1;border:2px solid #fff;border-radius:3px;cursor:nwse-resize;box-shadow:0 0 0 1px #4338ca;transform:translate(-50%,-50%);touch-action:none}
 #hud{position:absolute;left:14px;bottom:12px;background:rgba(15,23,42,.88);color:#fff;font-size:.8rem;padding:5px 11px;border-radius:8px;pointer-events:none;z-index:4;white-space:pre}
 
 /* right: tools panel */
@@ -209,7 +209,7 @@ small{color:#6b7280;line-height:1.4;display:block}
     <div>
       <h4>Tools</h4>
       <div id="tools" class="tg">
-        <button data-t="text" title="Click the page and type. Enter = done, Shift+Enter = new line">T Text</button>
+        <button data-t="text" title="Click empty page space to type. Click an existing word to select and move it.">T Text</button>
         <button data-t="pen">✏️ Draw</button>
         <button data-t="hl">🖍 Highlight</button>
         <button data-t="rect">▭ Box</button>
@@ -237,7 +237,7 @@ small{color:#6b7280;line-height:1.4;display:block}
       </div>
       <div class="row">Blur strength <input type="number" id="bl" value="8" min="3" max="40"></div>
       <div style="margin-bottom:8px">Highlight color<div id="hlc" class="sw"></div></div>
-      <small>Changing Color / Stroke / Font / Bold also updates the selected object. To resize a text box, select it (or double-click to edit) and drag the purple square at its bottom-right corner.</small>
+      <small>To move a word, click it once and drag. To resize a word, drag the bottom-right corner. Double-click a word to edit its text.</small>
     </div>
 
     <div>
@@ -306,7 +306,7 @@ small{color:#6b7280;line-height:1.4;display:block}
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-const $=s=>document.querySelector(s),ov=$('#ov'),pgc=$('#pg'),ta=$('#ti'),mc=document.createElement('canvas').getContext('2d');
+const $=s=>document.querySelector(s),ov=$('#ov'),pgc=$('#pg'),ta=$('#ti'),grip=$('#tgrip'),mc=document.createElement('canvas').getContext('2d');
 
 /* ================= FIREBASE AUTH ================= */
 const firebaseConfig={
@@ -393,6 +393,7 @@ const SRC=[],LIB={};
 let pages=[],cur=0,tool='select',zoom=1,sel=null,undo=[],redo=[],pend=null,uid=0,name='document',rt=0,task=null,drag=null,st=null,before=null,mode=null,moved=false,rr=1,tedit=null;
 let hlc='#facc15';
 let boldNext=false;
+let mst=null,mb=null,applied=[0,0],tfs=null,gd=null,wT=null;
 const thc={},imgs={},DRAGT=['pen','hl','rect','ell','line','arrow','white','erase','blur'],WH=['img','rect','ell','hl','white','erase','blur'];
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,2600)};
 const snap=()=>pages.map(p=>({...p,edits:structuredClone(p.edits)})),push=()=>{undo.push(snap());redo=[]};
@@ -400,6 +401,7 @@ const imgc=d=>imgs[d]||(imgs[d]=Object.assign(new Image(),{src:d,onload:()=>draw
 const col=()=>$('#col').value,sw=()=>+$('#sw').value||3,fs=()=>+$('#fs').value||18;
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
 const fontStr=(s,b)=>`${b?'bold ':''}${s}px Helvetica,Arial,sans-serif`;
+const pt=ev=>{const r=ov.getBoundingClientRect();return[(ev.clientX-r.left)/zoom,(ev.clientY-r.top)/zoom]};
 
 /* ================= FILE NAME ================= */
 function showName(){$('#fname').textContent=(pages.length?name:'No file open')+(pages.length?'.pdf':'')}
@@ -513,7 +515,7 @@ function draw(){
     pix(x,pgc,drag,zoom*d);x.save();x.setLineDash([4,3]);x.lineWidth=1/zoom;x.strokeStyle='#ec4899';
     x.strokeRect(drag.x,drag.y,drag.w,drag.h);x.restore();
   }
-  p.edits.filter(e=>e.k!='blur').forEach(e=>paint(x,e));
+  p.edits.filter(e=>e.k!='blur').forEach(e=>{if(!(tedit&&tedit.e===e))paint(x,e)});
   if(drag&&drag.k!='blur')paint(x,drag);
 
   const gl=(p.guides||[]).filter(g=>!(guideDrag&&guideDrag.g===g));
@@ -584,7 +586,7 @@ function mv(e,dx,dy){
   else{e.x+=dx;e.y+=dy;if(e.x2!=null){e.x2+=dx;e.y2+=dy}}
 }
 
-/* ================= INLINE TEXT ================= */
+/* ================= INLINE TEXT EDITOR ================= */
 const boldNow=()=>tedit&&tedit.e?!!tedit.e.b:boldNext;
 function sizeTa(){
   const s=parseFloat(ta.style.fontSize);
@@ -612,29 +614,65 @@ function commitText(){
   else if(t.trim()){push();p.edits.push({k:'text',x,y,t,c:col(),s:fs(),b:boldNext})}
   draw();
 }
-ta.oninput=sizeTa;ta.onblur=e=>{if(e.relatedTarget===grip)return;commitText()};
+ta.oninput=sizeTa;
+// clicking elsewhere ends editing; pressing the grip does not (it calls preventDefault on mousedown)
+ta.onblur=()=>commitText();
 ta.onkeydown=ev=>{
   ev.stopPropagation();
   if(ev.key=='Escape'){ta.value=tedit&&tedit.e?tedit.e.t:'';commitText()}
   else if(ev.key=='Enter'&&!ev.shiftKey){ev.preventDefault();commitText()}
 };
 
+/* Drag a text box by its border while it is open for editing */
+ta.addEventListener('pointerdown',e=>{
+  if(!tedit||!tedit.e)return;
+  const r=ta.getBoundingClientRect(),m=10;
+  const onEdge=e.clientX<r.left+m||e.clientX>r.right-m||e.clientY<r.top+m||e.clientY>r.bottom-m;
+  if(!onEdge)return;
+  e.preventDefault();
+  const target=tedit.e;
+  commitText();
+  sel=target;
+  startWinMove(e,target);
+});
+function startWinMove(e,t){
+  const r=ov.getBoundingClientRect();
+  before=snap();
+  wT=t;
+  mst=[(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom];
+  applied=[0,0];moved=false;
+  window.addEventListener('pointermove',wMove);
+  window.addEventListener('pointerup',wUp);
+}
+function wMove(e){
+  if(!wT)return;
+  const r=ov.getBoundingClientRect();
+  const dx=(e.clientX-r.left)/zoom-mst[0],dy=(e.clientY-r.top)/zoom-mst[1];
+  mv(wT,dx-applied[0],dy-applied[1]);
+  applied=[dx,dy];moved=true;draw();
+}
+function wUp(){
+  window.removeEventListener('pointermove',wMove);
+  window.removeEventListener('pointerup',wUp);
+  if(moved){undo.push(before);redo=[]}
+  wT=null;moved=false;draw();
+}
+
 /* Bold toggle: applies to the selected text box, or to the next text typed */
 function setBold(v){
   boldNext=v;
   $('#bold').classList.toggle('on',v);
-  if(sel&&sel.k=='text'){push();sel.b=v;draw()}
-  if(tedit&&tedit.e){tedit.e.b=v;sizeTa();draw()}
+  if(sel&&sel.k=='text'){push();sel.b=v}
+  if(tedit&&tedit.e){tedit.e.b=v;sizeTa()}
+  draw();
 }
 $('#bold').onclick=()=>{
-  const cur=sel&&sel.k=='text'?!!sel.b:boldNext;
-  setBold(!cur);
+  const now=sel&&sel.k=='text'?!!sel.b:boldNext;
+  setBold(!now);
   if(!sel||sel.k!='text')toast(boldNext?'Bold on for new text.':'Bold off.');
 };
 
-/* ================= TEXT RESIZE GRIP ================= */
-const grip=$('#tgrip');
-let gd=null;
+/* ================= RESIZE GRIP (purple square) ================= */
 const gtext=()=>tedit&&tedit.e?tedit.e:(sel&&sel.k=='text'?sel:null);
 function placeGrip(){
   const t=gtext();
@@ -649,71 +687,38 @@ function placeGrip(){
   }
   grip.style.left=x+'px';grip.style.top=y+'px';
 }
-// keep focus in the text box while the grip is pressed
 grip.onmousedown=e=>e.preventDefault();
-grip.onpointerdown=e=>{
+grip.addEventListener('pointerdown',e=>{
   const t=gtext();if(!t)return;
   e.preventDefault();e.stopPropagation();
-  grip.setPointerCapture(e.pointerId);
-  sel=t;before=snap();moved=false;
+  sel=t;
   const b=bb(t);
-  gd={t,s0:t.s,w0:b.w/t.s,h0:b.h/t.s,x:b.x,y:b.y};
-};
-grip.onpointermove=e=>{
+  gd={t,s0:t.s,x:b.x,y:b.y,w0:b.w,h0:b.h,before:snap()};
+  moved=false;
+  window.addEventListener('pointermove',gMove);
+  window.addEventListener('pointerup',gUp);
+});
+function gMove(e){
   if(!gd)return;
   const r=ov.getBoundingClientRect();
   const rx=(e.clientX-r.left)/zoom,ry=(e.clientY-r.top)/zoom;
-  // scale so the text's box follows the pointer
-  const kx=(rx-gd.x)/(gd.w0*gd.s0),ky=(ry-gd.y)/(gd.h0*gd.s0);
-  const k=Math.max(.05,Math.min(kx,ky));
-  gd.t.s=Math.max(4,Math.round(gd.s0*k*10)/10);
-  $('#fs').value=Math.round(gd.t.s);
-  if(tedit&&tedit.e===gd.t){ta.style.fontSize=gd.t.s*zoom+'px';sizeTa()}
+  const k=Math.max(.05,Math.min((rx-gd.x)/gd.w0,(ry-gd.y)/gd.h0));
+  const t=gd.t;
+  t.s=Math.max(4,Math.round(gd.s0*k*10)/10);
+  $('#fs').value=Math.round(t.s);
+  if(tedit&&tedit.e===t){ta.style.fontSize=t.s*zoom+'px';sizeTa()}
   moved=true;
-  hud(`Font ${gd.t.s} px`);
+  hud(`Font ${t.s} px`);
   draw();
-};
-grip.onpointerup=()=>{
-  if(gd&&moved){undo.push(before);redo=[]}
+}
+function gUp(){
+  window.removeEventListener('pointermove',gMove);
+  window.removeEventListener('pointerup',gUp);
+  if(gd&&moved){undo.push(gd.before);redo=[]}
   gd=null;moved=false;hud();
   if(tedit&&tedit.e)ta.focus();
-  placeGrip();
-};
-
-/* ================= MOVE TEXT BY DRAGGING ================= */
-function startTextMove(e,t){
-  commitText();
-  sel=t;
-  before=snap();
-  const r=ov.getBoundingClientRect();
-  mst=[(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom];
-  mb=bb(t);applied=[0,0];moved=false;
-  window.addEventListener('pointermove',winMove);
-  window.addEventListener('pointerup',winUp);
-}
-function winMove(e){
-  const r=ov.getBoundingClientRect();
-  const rx=(e.clientX-r.left)/zoom,ry=(e.clientY-r.top)/zoom;
-  const dx=rx-mst[0],dy=ry-mst[1];
-  if(sel)mv(sel,dx-applied[0],dy-applied[1]);
-  applied=[dx,dy];moved=true;
   draw();
 }
-function winUp(){
-  window.removeEventListener('pointermove',winMove);
-  window.removeEventListener('pointerup',winUp);
-  if(moved){undo.push(before);redo=[]}
-  moved=false;draw();
-}
-ta.addEventListener('pointerdown',e=>{
-  if(!tedit||!tedit.e)return;
-  const r=ta.getBoundingClientRect(),m=10;
-  const onEdge=e.clientX<r.left+m||e.clientX>r.right-m||e.clientY<r.top+m||e.clientY>r.bottom-m;
-  if(!onEdge)return;
-  e.preventDefault();
-  ta.blur();
-  startTextMove(e,tedit.e);
-});
 
 /* ================= TOOLS ================= */
 function setTool(t){
@@ -763,23 +768,26 @@ $('#fs').oninput=()=>{
 $('#sw').oninput=()=>{if(sel&&!['text','img','blur','erase','white'].includes(sel.k)){sel.s=sw();draw()}};
 $('#bl').oninput=()=>{if(sel&&sel.k=='blur'){sel.n=+$('#bl').value||8;draw()}};
 
-/* ================= POINTER ================= */
-const pt=ev=>{const r=ov.getBoundingClientRect();return[(ev.clientX-r.left)/zoom,(ev.clientY-r.top)/zoom]};
-let mst=null,mb=null,applied=[0,0],tfs=null;
-
+/* ================= POINTER (canvas) ================= */
 ov.onpointerdown=ev=>{
   let[x,y]=pt(ev);const p=pages[cur];
   if(!p)return;
+
+  // with the Text tool, pressing an existing word selects it so it can be moved
+  if(tool=='text'&&p.edits.some(e=>e.k=='text'&&hit(e,x,y)))setTool('select');
+
   ov.setPointerCapture(ev.pointerId);before=snap();moved=false;
 
   if(tool=='select'){
     st=[x,y];
     const rh=rulerHit(x,y);rsel=rh?rh.r:null;
     if(rh){rmode=rh.m;rdrag={x,y,r:{...rh.r}};return draw()}
+
+    // bottom-right corner of a selected text box: resize the font
     if(sel&&sel.k=='text'){
-      const b=bb(sel),z=14/zoom;
+      const b=bb(sel),z=12/zoom;
       if(Math.abs(x-(b.x+b.w))<z&&Math.abs(y-(b.y+b.h))<z){
-        mode='tfit';tfs={s0:sel.s,w0:b.w/sel.s,h0:b.h/sel.s};
+        mode='tfit';tfs={s0:sel.s,w0:b.w,h0:b.h};
         return;
       }
     }
@@ -787,13 +795,15 @@ ov.onpointerdown=ev=>{
       const b=bb(sel);
       if(Math.abs(x-b.x-b.w)<10/zoom&&Math.abs(y-b.y-b.h)<10/zoom){mode='size';rr=sel.h/sel.w;return}
     }
+
     sel=[...p.edits].reverse().find(e=>hit(e,x,y))||null;
     if(!sel){
       const g=(p.guides||[]).find(g=>Math.abs((g.o=='h'?y:x)-g.v)<5/zoom);
       if(g){guideDrag={o:g.o,v:g.v,g};mode='guide';return draw()}
     }
     mode=sel?'move':null;mst=[x,y];mb=sel?bb(sel):null;applied=[0,0];
-    syncStyle(sel);return draw();
+    syncStyle(sel);
+    return draw();
   }
 
   [x,y]=snapPt(x,y);st=[x,y];
@@ -830,8 +840,8 @@ ov.onpointermove=ev=>{
   }
   if(mode=='guide'){guideDrag.v=guideDrag.o=='h'?ry:rx;return draw()}
 
-    if(mode=='tfit'&&sel&&tfs){
-    const k=Math.max(.05,Math.min((rx-sel.x)/(tfs.w0*tfs.s0),(ry-sel.y)/(tfs.h0*tfs.s0)));
+  if(mode=='tfit'&&sel&&tfs){
+    const k=Math.max(.05,Math.min((rx-sel.x)/tfs.w0,(ry-sel.y)/tfs.h0));
     sel.s=Math.max(4,Math.round(tfs.s0*k*10)/10);
     $('#fs').value=Math.round(sel.s);
     moved=true;
@@ -884,7 +894,7 @@ ov.onpointerup=()=>{
   snapL={x:null,y:null};hud();
   if(rdrag){rdrag=null;return draw()}
   if(mode=='guide'){mode=null;finishG();return}
-  if(mode){if(moved){undo.push(before);redo=[]}mode=null;draw();return}
+  if(mode){if(moved){undo.push(before);redo=[]}mode=null;moved=false;tfs=null;draw();return}
   if(tool=='text'&&st){
     const[x,y]=st,t=[...pages[cur].edits].reverse().find(e=>e.k=='text'&&hit(e,x,y));
     return t?openText(t.x,t.y,t):openText(x,y,null);
