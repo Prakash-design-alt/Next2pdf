@@ -77,6 +77,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:var(--tside) minmax(
 #pg{display:block;background:#fff}
 #ov{position:absolute;left:0;top:0;touch-action:none}
 #ti{position:absolute;z-index:5;background:rgba(255,255,255,.95);border:1px dashed var(--br);outline:0;resize:none;padding:0;margin:0;font-family:Helvetica,Arial,sans-serif;line-height:1.2;overflow:hidden;white-space:pre;min-width:90px}
+#tgrip{position:absolute;z-index:6;width:14px;height:14px;background:#6366f1;border:2px solid #fff;border-radius:3px;cursor:nwse-resize;box-shadow:0 0 0 1px #4338ca;transform:translate(-50%,-50%);touch-action:none}
 #hud{position:absolute;left:14px;bottom:12px;background:rgba(15,23,42,.88);color:#fff;font-size:.8rem;padding:5px 11px;border-radius:8px;pointer-events:none;z-index:4;white-space:pre}
 
 /* right: tools panel */
@@ -192,6 +193,7 @@ small{color:#6b7280;line-height:1.4;display:block}
         <canvas id="pg"></canvas>
         <canvas id="ov"></canvas>
         <textarea id="ti" hidden></textarea>
+        <div id="tgrip" hidden></div>
       </div>
     </div>
     <div id="hud" hidden></div>
@@ -229,13 +231,13 @@ small{color:#6b7280;line-height:1.4;display:block}
       <h4>Style</h4>
       <div class="row">Color <input type="color" id="col" value="#e11d48"></div>
       <div class="row">Stroke <input type="number" id="sw" value="3" min="1" max="30"></div>
-      <div class="row">Font size <input type="number" id="fs" value="18" min="6" max="120"></div>
+      <div class="row">Font size <input type="number" id="fs" value="18" min="4" max="120"></div>
       <div class="row"><span>Text style</span>
         <button id="bold" class="bold-btn" title="Bold text (applies to new text and the selected text)">B Bold</button>
       </div>
       <div class="row">Blur strength <input type="number" id="bl" value="8" min="3" max="40"></div>
       <div style="margin-bottom:8px">Highlight color<div id="hlc" class="sw"></div></div>
-      <small>Changing Color / Stroke / Font / Bold also updates the selected object. Select a text box and drag its corner handle to resize it; the font grows or shrinks to fit.</small>
+      <small>Changing Color / Stroke / Font / Bold also updates the selected object. To resize a text box, select it (or double-click to edit) and drag the purple square at its bottom-right corner.</small>
     </div>
 
     <div>
@@ -390,8 +392,8 @@ if(fauth)fauth.onAuthStateChanged(applyUser);
 const SRC=[],LIB={};
 let pages=[],cur=0,tool='select',zoom=1,sel=null,undo=[],redo=[],pend=null,uid=0,name='document',rt=0,task=null,drag=null,st=null,before=null,mode=null,moved=false,rr=1,tedit=null;
 let hlc='#facc15';
-let boldNext=false; // bold state for new text
-const thc={},imgs={},DRAGT=['pen','hl','rect','ell','line','arrow','white','erase','blur'],WH=['img','rect','ell','hl','white','erase','blur','text'];
+let boldNext=false;
+const thc={},imgs={},DRAGT=['pen','hl','rect','ell','line','arrow','white','erase','blur'],WH=['img','rect','ell','hl','white','erase','blur'];
 const toast=m=>{let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(t._t);t._t=setTimeout(()=>t.hidden=true,2600)};
 const snap=()=>pages.map(p=>({...p,edits:structuredClone(p.edits)})),push=()=>{undo.push(snap());redo=[]};
 const imgc=d=>imgs[d]||(imgs[d]=Object.assign(new Image(),{src:d,onload:()=>draw()}));
@@ -493,7 +495,7 @@ async function show(){
 }
 
 function draw(){
-  const p=pages[cur];if(!p)return;
+  const p=pages[cur];if(!p){placeGrip();return}
   const d=devicePixelRatio||1,x=ov.getContext('2d');
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,ov.width,ov.height);
   x.setTransform(d*zoom,0,0,d*zoom,0,0);
@@ -526,21 +528,21 @@ function draw(){
 
   (p.rulers||[]).forEach(r=>drawRuler(x,r));
 
-  if(sel){
+  if(sel&&!(tedit&&tedit.e===sel)){
     const b=bb(sel),h=8/zoom;
     x.save();x.strokeStyle=x.fillStyle='#6366f1';x.lineWidth=1/zoom;x.setLineDash([4,3]);
     x.strokeRect(b.x-3,b.y-3,b.w+6,b.h+6);
     if(WH.includes(sel.k)){x.setLineDash([]);x.fillRect(b.x+b.w-h/2,b.y+b.h-h/2,h,h)}
     x.restore();
   }
+  placeGrip();
 }
 
 function paint(x,e){
   x.save();x.strokeStyle=x.fillStyle=e.c;x.lineWidth=e.s;x.lineCap=x.lineJoin='round';
   const k=e.k;
   if(k=='text'){
-    const b=!!e.b;
-    x.font=fontStr(e.s,b);x.textBaseline='top';
+    x.font=fontStr(e.s,!!e.b);x.textBaseline='top';
     e.t.split('\n').forEach((l,i)=>x.fillText(l,e.x,e.y+i*e.s*1.2));
   }
   else if(k=='pen'){x.beginPath();e.p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));if(e.p.length==1)x.lineTo(e.p[0][0]+.1,e.p[0][1]);x.stroke()}
@@ -565,7 +567,7 @@ function pix(x,src,e,k){
 }
 const arrowPts=e=>{const a=Math.atan2(e.y2-e.y,e.x2-e.x),h=e.s*3+8;return[.5,-.5].map(d=>[e.x2-h*Math.cos(a-d),e.y2-h*Math.sin(a-d)])};
 
-/* Text boxes store their true size in e.s (font px). Bounding box is measured from the text. */
+/* Text boxes: size comes from the font size e.s and the text itself */
 function bb(e){
   const k=e.k;
   if(k=='text'){
@@ -583,17 +585,21 @@ function mv(e,dx,dy){
 }
 
 /* ================= INLINE TEXT ================= */
+const boldNow=()=>tedit&&tedit.e?!!tedit.e.b:boldNext;
 function sizeTa(){
-  const s=parseFloat(ta.style.fontSize);mc.font=fontStr(s/zoom,boldNow());const l=ta.value.split('\n');
+  const s=parseFloat(ta.style.fontSize);
+  mc.font=fontStr(s/zoom,boldNow());
+  const l=ta.value.split('\n');
   ta.style.width=Math.max(90,Math.max(...l.map(t=>mc.measureText(t).width))*zoom+16)+'px';
   ta.style.height=l.length*s*1.2+4+'px';
   ta.style.fontWeight=boldNow()?'bold':'normal';
 }
-const boldNow=()=>tedit&&tedit.e?!!tedit.e.b:boldNext;
 function openText(x,y,e){
   commitText();tedit={e,x,y};const s=(e?e.s:fs())*zoom;
   ta.style.left=x*zoom+'px';ta.style.top=y*zoom+'px';ta.style.fontSize=s+'px';ta.style.color=e?e.c:col();
   ta.value=e?e.t:'';ta.hidden=false;sizeTa();setTimeout(()=>ta.focus(),0);
+  if(e){sel=e;$('#fs').value=Math.round(e.s);$('#bold').classList.toggle('on',!!e.b)}
+  draw();
 }
 function commitText(){
   if(!tedit)return;
@@ -606,7 +612,7 @@ function commitText(){
   else if(t.trim()){push();p.edits.push({k:'text',x,y,t,c:col(),s:fs(),b:boldNext})}
   draw();
 }
-ta.oninput=sizeTa;ta.onblur=commitText;
+ta.oninput=sizeTa;ta.onblur=e=>{if(e.relatedTarget===grip)return;commitText()};
 ta.onkeydown=ev=>{
   ev.stopPropagation();
   if(ev.key=='Escape'){ta.value=tedit&&tedit.e?tedit.e.t:'';commitText()}
@@ -618,11 +624,60 @@ function setBold(v){
   boldNext=v;
   $('#bold').classList.toggle('on',v);
   if(sel&&sel.k=='text'){push();sel.b=v;draw()}
+  if(tedit&&tedit.e){tedit.e.b=v;sizeTa();draw()}
 }
 $('#bold').onclick=()=>{
-  if(sel&&sel.k=='text')setBold(!sel.b);
-  else setBold(!boldNext);
+  const cur=sel&&sel.k=='text'?!!sel.b:boldNext;
+  setBold(!cur);
   if(!sel||sel.k!='text')toast(boldNext?'Bold on for new text.':'Bold off.');
+};
+
+/* ================= TEXT RESIZE GRIP ================= */
+const grip=$('#tgrip');
+let gd=null;
+const gtext=()=>tedit&&tedit.e?tedit.e:(sel&&sel.k=='text'?sel:null);
+function placeGrip(){
+  const t=gtext();
+  grip.hidden=!t||!pages[cur];
+  if(grip.hidden)return;
+  let x,y;
+  if(tedit&&tedit.e===t){
+    x=parseFloat(ta.style.left)+parseFloat(ta.style.width);
+    y=parseFloat(ta.style.top)+parseFloat(ta.style.height);
+  }else{
+    const b=bb(t);x=(b.x+b.w)*zoom;y=(b.y+b.h)*zoom;
+  }
+  grip.style.left=x+'px';grip.style.top=y+'px';
+}
+// keep focus in the text box while the grip is pressed
+grip.onmousedown=e=>e.preventDefault();
+grip.onpointerdown=e=>{
+  const t=gtext();if(!t)return;
+  e.preventDefault();e.stopPropagation();
+  grip.setPointerCapture(e.pointerId);
+  sel=t;before=snap();moved=false;
+  const b=bb(t);
+  gd={t,s0:t.s,w0:b.w/t.s,h0:b.h/t.s,x:b.x,y:b.y};
+};
+grip.onpointermove=e=>{
+  if(!gd)return;
+  const r=ov.getBoundingClientRect();
+  const rx=(e.clientX-r.left)/zoom,ry=(e.clientY-r.top)/zoom;
+  // scale so the text's box follows the pointer
+  const kx=(rx-gd.x)/(gd.w0*gd.s0),ky=(ry-gd.y)/(gd.h0*gd.s0);
+  const k=Math.max(.05,Math.min(kx,ky));
+  gd.t.s=Math.max(4,Math.round(gd.s0*k*10)/10);
+  $('#fs').value=Math.round(gd.t.s);
+  if(tedit&&tedit.e===gd.t){ta.style.fontSize=gd.t.s*zoom+'px';sizeTa()}
+  moved=true;
+  hud(`Font ${gd.t.s} px`);
+  draw();
+};
+grip.onpointerup=()=>{
+  if(gd&&moved){undo.push(before);redo=[]}
+  gd=null;moved=false;hud();
+  if(tedit&&tedit.e)ta.focus();
+  placeGrip();
 };
 
 /* ================= TOOLS ================= */
@@ -665,7 +720,11 @@ $('#hlc').onclick=e=>{if(e.target.dataset.c)hlSet(e.target.dataset.c)};
 $('#hlx').oninput=e=>hlSet(e.target.value);
 hlSet(hlc);
 $('#col').oninput=()=>{if(sel&&!['img','blur','erase','white','hl'].includes(sel.k)){sel.c=col();draw()}};
-$('#fs').oninput=()=>{if(sel&&sel.k=='text'){sel.s=fs();draw()}};
+$('#fs').oninput=()=>{
+  const v=+$('#fs').value;if(!v)return;
+  if(sel&&sel.k=='text'){sel.s=v;draw()}
+  if(tedit&&tedit.e){ta.style.fontSize=v*zoom+'px';sizeTa()}
+};
 $('#sw').oninput=()=>{if(sel&&!['text','img','blur','erase','white'].includes(sel.k)){sel.s=sw();draw()}};
 $('#bl').oninput=()=>{if(sel&&sel.k=='blur'){sel.n=+$('#bl').value||8;draw()}};
 
@@ -682,20 +741,10 @@ ov.onpointerdown=ev=>{
     st=[x,y];
     const rh=rulerHit(x,y);rsel=rh?rh.r:null;
     if(rh){rmode=rh.m;rdrag={x,y,r:{...rh.r}};return draw()}
-
-    // resize handle (bottom-right corner) for text, shapes, images
     if(sel&&WH.includes(sel.k)){
       const b=bb(sel);
-      if(Math.abs(x-b.x-b.w)<10/zoom&&Math.abs(y-b.y-b.h)<10/zoom){
-        if(sel.k=='text'){
-          // text boxes: scale the font so the text fits the dragged size
-          mode='tfit';tfs={s0:sel.s,w0:b.w,h0:b.h,x0:x,y0:y};
-          return;
-        }
-        mode='size';rr=sel.h/sel.w;return;
-      }
+      if(Math.abs(x-b.x-b.w)<10/zoom&&Math.abs(y-b.y-b.h)<10/zoom){mode='size';rr=sel.h/sel.w;return}
     }
-
     sel=[...p.edits].reverse().find(e=>hit(e,x,y))||null;
     if(!sel){
       const g=(p.guides||[]).find(g=>Math.abs((g.o=='h'?y:x)-g.v)<5/zoom);
@@ -738,19 +787,6 @@ ov.onpointermove=ev=>{
     return draw();
   }
   if(mode=='guide'){guideDrag.v=guideDrag.o=='h'?ry:rx;return draw()}
-
-  // text resize: font scales with the dragged box, keeping the top-left corner fixed
-  if(mode=='tfit'&&sel&&tfs){
-    const b=bb(sel);
-    const ratioW=(b.w>0&&tfs.w0>0)?(rx-b.x)/tfs.w0:1;
-    const ratioH=(b.h>0&&tfs.h0>0)?(ry-b.y)/tfs.h0:1;
-    const r=Math.max(.05,Math.min(ratioW,ratioH));
-    sel.s=Math.max(4,Math.round(tfs.s0*r*10)/10);
-    $('#fs').value=Math.round(sel.s);
-    moved=true;
-    hud(`Font ${sel.s} px`);
-    return draw();
-  }
 
   if(mode=='move'&&sel){
     let dx=rx-mst[0],dy=ry-mst[1];snapL={x:null,y:null};
@@ -797,11 +833,6 @@ ov.onpointerup=()=>{
   snapL={x:null,y:null};hud();
   if(rdrag){rdrag=null;return draw()}
   if(mode=='guide'){mode=null;finishG();return}
-  if(mode=='tfit'){
-    mode=null;tfs=null;
-    if(moved){undo.push(before);redo=[];$('#fs').value=Math.round(sel.s)}
-    return draw();
-  }
   if(mode){if(moved){undo.push(before);redo=[]}mode=null;draw();return}
   if(tool=='text'&&st){
     const[x,y]=st,t=[...pages[cur].edits].reverse().find(e=>e.k=='text'&&hit(e,x,y));
@@ -903,7 +934,6 @@ $('#dup').onclick=dup;
 $('#clr').onclick=()=>{if(pages[cur]&&pages[cur].edits.length){push();pages[cur].edits=[];sel=null;draw()}};
 $('#blank').onclick=()=>addBlankAfter(cur);
 
-// insert a blank page after the given index (used by sidebar "+" and the Edit panel button)
 function addBlankAfter(i){
   if(!pages.length)return toast('Open a PDF first.');
   push();
@@ -1239,7 +1269,9 @@ let autoFit=true;
 ['zi','zo'].forEach(id=>$('#'+id).addEventListener('click',()=>autoFit=false));
 $('#fit').addEventListener('click',()=>autoFit=true);
 $('#ws').addEventListener('wheel',()=>autoFit=false,{passive:true});
-window.addEventListener('resize',()=>{if(autoFit&&pages[cur])zoom=fitZoom(pages[cur]);if(autoFit&&pages[cur])show()});
+window.addEventListener('resize',()=>{
+  if(autoFit&&pages[cur]){zoom=fitZoom(pages[cur]);show()}
+});
 
 showName();
 </script>
