@@ -680,6 +680,41 @@ grip.onpointerup=()=>{
   placeGrip();
 };
 
+/* ================= MOVE TEXT BY DRAGGING ================= */
+function startTextMove(e,t){
+  commitText();
+  sel=t;
+  before=snap();
+  const r=ov.getBoundingClientRect();
+  mst=[(e.clientX-r.left)/zoom,(e.clientY-r.top)/zoom];
+  mb=bb(t);applied=[0,0];moved=false;
+  window.addEventListener('pointermove',winMove);
+  window.addEventListener('pointerup',winUp);
+}
+function winMove(e){
+  const r=ov.getBoundingClientRect();
+  const rx=(e.clientX-r.left)/zoom,ry=(e.clientY-r.top)/zoom;
+  const dx=rx-mst[0],dy=ry-mst[1];
+  if(sel)mv(sel,dx-applied[0],dy-applied[1]);
+  applied=[dx,dy];moved=true;
+  draw();
+}
+function winUp(){
+  window.removeEventListener('pointermove',winMove);
+  window.removeEventListener('pointerup',winUp);
+  if(moved){undo.push(before);redo=[]}
+  moved=false;draw();
+}
+ta.addEventListener('pointerdown',e=>{
+  if(!tedit||!tedit.e)return;
+  const r=ta.getBoundingClientRect(),m=10;
+  const onEdge=e.clientX<r.left+m||e.clientX>r.right-m||e.clientY<r.top+m||e.clientY>r.bottom-m;
+  if(!onEdge)return;
+  e.preventDefault();
+  ta.blur();
+  startTextMove(e,tedit.e);
+});
+
 /* ================= TOOLS ================= */
 function setTool(t){
   commitText();tool=t;
