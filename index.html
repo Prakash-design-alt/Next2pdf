@@ -741,6 +741,13 @@ ov.onpointerdown=ev=>{
     st=[x,y];
     const rh=rulerHit(x,y);rsel=rh?rh.r:null;
     if(rh){rmode=rh.m;rdrag={x,y,r:{...rh.r}};return draw()}
+    if(sel&&sel.k=='text'){
+      const b=bb(sel),z=14/zoom;
+      if(Math.abs(x-(b.x+b.w))<z&&Math.abs(y-(b.y+b.h))<z){
+        mode='tfit';tfs={s0:sel.s,w0:b.w/sel.s,h0:b.h/sel.s};
+        return;
+      }
+    }
     if(sel&&WH.includes(sel.k)){
       const b=bb(sel);
       if(Math.abs(x-b.x-b.w)<10/zoom&&Math.abs(y-b.y-b.h)<10/zoom){mode='size';rr=sel.h/sel.w;return}
@@ -787,6 +794,15 @@ ov.onpointermove=ev=>{
     return draw();
   }
   if(mode=='guide'){guideDrag.v=guideDrag.o=='h'?ry:rx;return draw()}
+
+    if(mode=='tfit'&&sel&&tfs){
+    const k=Math.max(.05,Math.min((rx-sel.x)/(tfs.w0*tfs.s0),(ry-sel.y)/(tfs.h0*tfs.s0)));
+    sel.s=Math.max(4,Math.round(tfs.s0*k*10)/10);
+    $('#fs').value=Math.round(sel.s);
+    moved=true;
+    hud(`Font ${sel.s} px`);
+    return draw();
+  }
 
   if(mode=='move'&&sel){
     let dx=rx-mst[0],dy=ry-mst[1];snapL={x:null,y:null};
