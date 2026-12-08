@@ -633,6 +633,10 @@ svg { display: block; }
     </div>
     <h1>Altema Files</h1>
     <p>Sign in with your approved Google account to continue.</p>
+    <div id="quickLogin" class="quick-login" style="display:none">
+      <button id="quickBtn" class="google-btn quick-btn">Continue as <span id="quickEmail"></span></button>
+      <div class="or-line">or</div>
+    </div>    
     <button id="googleBtn" class="google-btn">
       <svg width="18" height="18" viewBox="0 0 48 48">
         <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.3l7.8 6C12.3 13.3 17.7 9.5 24 9.5z"/>
@@ -1031,18 +1035,47 @@ function friendlyError(e) {
   return e && e.message ? e.message : 'Sign-in failed. Please try again.';
 }
 
-$('googleBtn').onclick = () => {
+const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
+
+function startSignIn(hint) {
   $('loginErr').textContent = '';
   const provider = new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  firebase.auth().signInWithPopup(provider)
-    .catch(e => { $('loginErr').textContent = friendlyError(e); });
-};
+  provider.setCustomParameters(hint ? { login_hint: hint } : { prompt: 'select_account' });
+
+  const failed = e => { $('loginErr').textContent = friendlyError(e); };
+  if (isMobile) {
+    firebase.auth().signInWithRedirect(provider).catch(failed);
+  } else {
+    firebase.auth().signInWithPopup(provider).catch(failed);
+  }
+}
+
+$('googleBtn').onclick = () => startSignIn(null);
+
+function renderQuickLogin() {
+  const saved = localStorage.getItem('lastEmail');
+  if (saved) {
+    $('quickEmail').textContent = saved;
+    $('quickLogin').style.display = 'block';
+  } else {
+    $('quickLogin').style.display = 'none';
+  }
+}
+
+$('quickBtn').onclick = () => startSignIn(localStorage.getItem('lastEmail'));
+
+// Keep the user signed in on this browser, even after the tab or phone restarts
+firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL)
+  .then(() => firebase.auth().getRedirectResult())
+  .catch(e => { if (e && e.code) $('loginErr').textContent = friendlyError(e); });
+
+renderQuickLogin();
 
 $('logoutBtn').onclick = () => firebase.auth().signOut();
 
 firebase.auth().onAuthStateChanged(user => {
-  if (user) {
+  if (user) { 
+    localStorage.setItem('lastEmail', (user.email || '').toLowerCase());
     $('loginView').style.display = 'none';
     $('appView').style.display = 'block';
     $('userChip').textContent = user.email || '';
@@ -1055,6 +1088,7 @@ firebase.auth().onAuthStateChanged(user => {
   } else {
     $('appView').style.display = 'none';
     $('loginView').style.display = 'flex';
+    renderQuickLogin();    
     $('termsModal').classList.remove('show');
     started = false;
     stack = [];
