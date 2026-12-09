@@ -2508,8 +2508,9 @@ async function enablePush(quiet) {
         return;
       }
     }
-    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
-    const token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    await navigator.serviceWorker.register('firebase-messaging-sw.js', { scope: './' });
+    const activeReg = await navigator.serviceWorker.ready;
+    const token = await firebase.messaging().getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: activeReg });
     if (!token) throw new Error('No token received');
 
     localStorage.setItem('fcmToken', token);
