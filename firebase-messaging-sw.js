@@ -6,7 +6,7 @@ firebase.initializeApp({
   authDomain: 'next2pdf-91479.firebaseapp.com',
   projectId: 'next2pdf-91479',
   messagingSenderId: '1030738699284',
-  appId: 'PASTE_APP_ID'
+  appId: '1:1030738699284:web:112e137afd9e9f9b96f301'
 });
 
 const messaging = firebase.messaging();
