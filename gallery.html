@@ -635,6 +635,38 @@ svg { display: block; }
   .ai-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
   .chat-panel { left: 8px; right: 8px; bottom: 8px; width: auto; height: 70vh; }
 }
+/* Mobile only: top bar layout, bell alert button, hide the Print link */
+@media (max-width: 720px) {
+  .direct-link { display: none !important; }
+
+  .top-actions {
+    display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: space-between; gap: 8px; width: 100%; margin-left: 0;
+  }
+  .top-actions > * { height: 40px; }
+  .notif-wrap { flex: 0 0 auto; }
+  .ai-fab, .chat-fab, .upd-btn, .bell { flex: 0 0 auto; }
+  #logoutBtn { height: 40px; padding: 0 16px; margin-left: auto; }
+
+  #notifyBtn {
+    order: -1; flex: 1 1 100%; width: 100%; height: 44px;
+    justify-content: center; gap: 8px; font-weight: 600; font-size: 15px;
+  }
+}
+
+/* Bell that rings to draw attention to Turn on Alerts */
+.notify-btn { display: inline-flex; align-items: center; }
+.bell-ico { transform-origin: 50% 10%; animation: bellRing 2.4s ease-in-out infinite; }
+@keyframes bellRing {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  63% { transform: rotate(16deg); }
+  67% { transform: rotate(-14deg); }
+  71% { transform: rotate(10deg); }
+  75% { transform: rotate(-8deg); }
+  79% { transform: rotate(4deg); }
+  83% { transform: rotate(0deg); }
+}
+  
 </style>
 </head>
 
@@ -757,7 +789,7 @@ svg { display: block; }
 
       <a class="direct-link" href="https://prakash-design-alt.github.io/Next2pdf/gallery.html" target="_blank" rel="noopener">Print directly - click here</a>
       <span id="userChip" class="user-chip"></span>
-<button id="notifyBtn" class="btn primary" style="display:none">Turn on alerts</button>      
+<button id="notifyBtn" class="btn primary notify-btn" style="display:none"><svg class="bell-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>Turn on Alerts</span></button>
       <button id="logoutBtn" class="btn">Sign out</button>
     </div>
   </header>
