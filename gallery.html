@@ -660,6 +660,7 @@ svg { display: block; }
     <div id="gsiBtn" class="gsi-wrap">
       <div class="gsi-wait"><div class="spinner"></div>Preparing sign-in...</div>
     </div>
+    <button id="notifyLoginBtn" class="btn primary" style="display:none;width:100%;margin-top:12px;">Turn on alerts</button>    
     <div id="loginErr" class="login-err"></div>
   </div>
 </div>
@@ -1179,7 +1180,8 @@ $('logoutBtn').onclick = () => {
 
 async function start() {
   rootId = cacheGet('rootId');
-  setupPushButton();  
+const pendingToken = localStorage.getItem('fcmToken');
+if (pendingToken) runServer('saveFcmToken', pendingToken, DEVICE).catch(() => {});  
   expiryMap = cacheGet('expiryMap') || {};
   if (rootId) {
     stack = [{ id: rootId, name: 'Home' }];
@@ -2477,16 +2479,24 @@ async function sendAi() {
 // PUSH NOTIFICATIONS
 // ============================================================
 
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+const IS_STANDALONE = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const CAN_PUSH = ('Notification' in window) && ('serviceWorker' in navigator);
+
+function hideAlertButtons() {
+  ['notifyBtn', 'notifyLoginBtn'].forEach(id => { const b = $(id); if (b) b.style.display = 'none'; });
+}
+
 async function enablePush(quiet) {
   try {
-    if (!('serviceWorker' in navigator) || !('Notification' in window)) {
-      if (!quiet) alert('Notifications are not supported here. On iPhone, add the app to the Home Screen first.');
+    if (!CAN_PUSH) {
+      if (!quiet) alert('Alerts are not supported in this browser.');
       return;
     }
     if (Notification.permission !== 'granted') {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') {
-        if (!quiet) alert('Notifications were not allowed.');
+        if (!quiet) alert('Alerts were not allowed. You can turn them on later in the browser settings.');
         return;
       }
     }
@@ -2494,19 +2504,35 @@ async function enablePush(quiet) {
     const messaging = firebase.messaging();
     const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
     if (!token) throw new Error('No token received');
-    await runServer('saveFcmToken', token, DEVICE);
-    $('notifyBtn').style.display = 'none';
+
+    localStorage.setItem('fcmToken', token);
+    if (firebase.auth().currentUser) await runServer('saveFcmToken', token, DEVICE);
+    hideAlertButtons();
     if (!quiet) setStatus('Alerts are on');
   } catch (e) {
     if (!quiet) alert('Could not turn on alerts: ' + e.message);
   }
 }
 
+function onNotifyClick() {
+  if (IS_IOS && !IS_STANDALONE) {
+    alert('On iPhone, first tap Share, then Add to Home Screen. Open Altema Files from the Home Screen, then tap Turn on alerts.');
+    return;
+  }
+  enablePush(false);
+}
+
+// Shows the alert button on the sign-in screen and in the top bar until alerts are on
 function setupPushButton() {
-  if (!('Notification' in window)) return;
-  $('notifyBtn').style.display = Notification.permission === 'granted' ? 'none' : 'inline-flex';
-  $('notifyBtn').onclick = () => enablePush(false);
-  if (Notification.permission === 'granted') enablePush(true);
+  const granted = CAN_PUSH && Notification.permission === 'granted';
+  const show = !granted && (CAN_PUSH || (IS_IOS && !IS_STANDALONE));
+  ['notifyBtn', 'notifyLoginBtn'].forEach(id => {
+    const b = $(id);
+    if (!b) return;
+    b.style.display = show ? 'inline-flex' : 'none';
+    b.onclick = onNotifyClick;
+  });
+  if (granted) enablePush(true);
 }
 
 // Show a notification that arrives while the gallery is open
@@ -2520,7 +2546,7 @@ try {
 // ============================================================
 // EVENTS
 // ============================================================
-
+setupPushButton();
 setupTooltip();
 buildEmojiBar();
 
