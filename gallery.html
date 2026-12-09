@@ -49,6 +49,7 @@ svg { display: block; }
 .splash-logo {
   width: 56px; height: 56px; border-radius: 16px;
   background: linear-gradient(135deg, #2563eb, #7c3aed);
+  display: flex; align-items: center; justify-content: center;
 }
 .splash-text { color: var(--muted); font-size: 14px; }
 
@@ -674,8 +675,14 @@ svg { display: block; }
 
 <!-- LOADING SCREEN -->
 <div id="splash">
-  <div class="splash-logo"></div>
+  <div class="splash-logo">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    </svg>
+  </div>
   <div class="spinner"></div>
+  <div class="splash-text">Loading Altema Files...</div>
+</div>
   <div class="splash-text">Loading Altema Files...</div>
 </div>
 
