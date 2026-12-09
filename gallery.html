@@ -579,12 +579,31 @@ html, body { max-width: 100%; overflow-x: hidden; }
   .status { margin-left: 0; width: 100%; }
   .content { padding-left: 12px; padding-right: 12px; }
 }
+/* Full-screen loading screen */
+#splash {
+  position: fixed; inset: 0; z-index: 999;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: var(--bg); transition: opacity .3s ease;
+}
+#splash.hide { opacity: 0; pointer-events: none; }
+.splash-text { color: var(--muted); font-size: 14px; }
+.gsi-wait {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--muted); font-size: 13px; padding: 12px 0;
+}
+.gsi-wait .spinner { width: 20px; height: 20px; border-width: 3px; }
   
 </style>
 </head>
 
 <body>
-
+  
+<div id="splash">
+  <div class="logo-mark" style="margin:0"></div>
+  <div class="spinner"></div>
+  <div class="splash-text">Loading Altema Files...</div>
+</div>
+  
 <!-- LOGIN -->
 <div id="loginView">
   <div class="login-card">
@@ -595,7 +614,9 @@ html, body { max-width: 100%; overflow-x: hidden; }
     </div>
     <h1>Altema Files</h1>
     <p>Sign in with your approved Google account to continue.</p>
-    <div id="gsiBtn" class="gsi-wrap"></div>
+    <div id="gsiBtn" class="gsi-wrap">
+      <div class="gsi-wait"><div class="spinner"></div>Preparing sign-in...</div>
+    </div>
     <div id="loginErr" class="login-err"></div>
   </div>
 </div>
@@ -1021,9 +1042,31 @@ function initGoogleSignIn() {
   });
   google.accounts.id.prompt();
 }
+// ============================================================
+// LOADING SCREEN
+// ============================================================
 
+let authDecided = false;
+
+function hideSplash() {
+  const s = $('splash');
+  if (!s) return;
+  s.classList.add('hide');
+  setTimeout(() => s.remove(), 350);
+}
+
+// If sign-in status is still unknown after 10 seconds, show the login screen with a message
+setTimeout(() => {
+  if (!authDecided) {
+    $('loginView').style.display = 'flex';
+    $('loginErr').textContent = 'Taking longer than usual. Check your connection and reload the page.';
+    hideSplash();
+  }
+}, 10000);
+  
 firebase.auth().onAuthStateChanged(user => {
   if (user) {
+    authDecided = true;
     const email = (user.email || '').toLowerCase();
     localStorage.setItem('lastEmail', email);
     $('loginView').style.display = 'none';
@@ -1054,6 +1097,7 @@ firebase.auth().onAuthStateChanged(user => {
     setStatus('');
     initGoogleSignIn();
   }
+    hideSplash();
 });
 
 // Sign out, and stop Google from signing the same account straight back in
