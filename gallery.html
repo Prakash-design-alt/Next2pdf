@@ -756,6 +756,7 @@ svg { display: block; }
 
       <a class="direct-link" href="https://prakash-design-alt.github.io/Next2pdf/gallery.html" target="_blank" rel="noopener">Print directly - click here</a>
       <span id="userChip" class="user-chip"></span>
+<button id="notifyBtn" class="btn primary" style="display:none">Turn on alerts</button>      
       <button id="logoutBtn" class="btn">Sign out</button>
     </div>
   </header>
@@ -888,6 +889,7 @@ svg { display: block; }
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js"></script>  
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 
@@ -899,8 +901,11 @@ svg { display: block; }
 firebase.initializeApp({
   apiKey: 'AIzaSyAD2JTDVAOOnmt5ggg9h4lxaLBAB2-CJ5s',
   authDomain: 'next2pdf-91479.firebaseapp.com',
-  projectId: 'next2pdf-91479'
+  projectId: 'next2pdf-91479',
+  messagingSenderId: '1030738699284',
+  appId: '1:1030738699284:web:112e137afd9e9f9b96f301'
 });
+const VAPID_KEY = 'BJsYdardhavXjc2gG2hgYsiuO0565A3ZLOwpZV_0lpuwRteqHXyjPiBdcXP0lMlDcfJrvn6Q4VrkpOqbezB-ngM';
 
 // ============================================================
 // BACKEND AND PDF.JS
@@ -1174,6 +1179,7 @@ $('logoutBtn').onclick = () => {
 
 async function start() {
   rootId = cacheGet('rootId');
+  setupPushButton();  
   expiryMap = cacheGet('expiryMap') || {};
   if (rootId) {
     stack = [{ id: rootId, name: 'Home' }];
@@ -2467,6 +2473,50 @@ async function sendAi() {
   }
 }
 
+// ============================================================
+// PUSH NOTIFICATIONS
+// ============================================================
+
+async function enablePush(quiet) {
+  try {
+    if (!('serviceWorker' in navigator) || !('Notification' in window)) {
+      if (!quiet) alert('Notifications are not supported here. On iPhone, add the app to the Home Screen first.');
+      return;
+    }
+    if (Notification.permission !== 'granted') {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') {
+        if (!quiet) alert('Notifications were not allowed.');
+        return;
+      }
+    }
+    const reg = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    const messaging = firebase.messaging();
+    const token = await messaging.getToken({ vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    if (!token) throw new Error('No token received');
+    await runServer('saveFcmToken', token, DEVICE);
+    $('notifyBtn').style.display = 'none';
+    if (!quiet) setStatus('Alerts are on');
+  } catch (e) {
+    if (!quiet) alert('Could not turn on alerts: ' + e.message);
+  }
+}
+
+function setupPushButton() {
+  if (!('Notification' in window)) return;
+  $('notifyBtn').style.display = Notification.permission === 'granted' ? 'none' : 'inline-flex';
+  $('notifyBtn').onclick = () => enablePush(false);
+  if (Notification.permission === 'granted') enablePush(true);
+}
+
+// Show a notification that arrives while the gallery is open
+try {
+  firebase.messaging().onMessage(payload => {
+    const n = payload.notification || {};
+    setStatus((n.title || 'Altema Files') + ': ' + (n.body || ''));
+  });
+} catch (e) {}
+  
 // ============================================================
 // EVENTS
 // ============================================================
