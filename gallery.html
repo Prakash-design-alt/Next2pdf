@@ -2493,6 +2493,10 @@ async function enablePush(quiet) {
       if (!quiet) alert('Alerts are not supported in this browser.');
       return;
     }
+    if (Notification.permission === 'denied') {
+      if (!quiet) alert('Alerts are blocked for this site. In Chrome, tap ⋮ → Settings → Site settings → Notifications, find prakash-design-alt.github.io, and set it to Allow. Then reload the gallery.');
+      return;
+    }
     if (Notification.permission !== 'granted') {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') {
