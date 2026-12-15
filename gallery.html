@@ -928,8 +928,7 @@ svg { display: block; }
 </div>
 
 <div id="updateBar">
-  <span>A new version of Altema Files is ready for only Android & IOS.</span>
-  <button id="updateBtn">Update now</button>
+  <span>New changes are ready. Close and reopen Altema Files.</span>
 </div>
   
 <!-- BUSY OVERLAY -->
@@ -2624,7 +2623,6 @@ async function checkForUpdate() {
   }
 }
 
-$('updateBtn').onclick = () => location.reload(true);
 setInterval(checkForUpdate, 10 * 60 * 1000);  
   
 // ============================================================
