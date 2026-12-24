@@ -678,6 +678,8 @@ svg { display: block; }
 #updateBar.show { display: flex; }
 #updateBar button { background: #facc15; color: #111827; border: none; border-radius: 8px; padding: 8px 12px; font-weight: 700; }
 
+.badge.apk { background: #dcfce7; color: #15803d; }  
+
   
 </style>
 </head>
@@ -1752,35 +1754,37 @@ function folderTile(f) {
 
 function fileTile(f) {
   const isPdf = f.mime === 'application/pdf';
+  const isApk = f.mime === 'application/vnd.android.package-archive';
   const el = document.createElement('div');
   el.className = 'tile';
   if (stack.length > 1) el.dataset.parent = current().name;
   el.innerHTML =
-    '<div class="tile-top"><div class="badge ' + (isPdf ? 'pdf' : 'img') + '">' +
-    (isPdf ? ICONS.pdf : ICONS.img) + '</div></div>' +
+    '<div class="tile-top"><div class="badge ' + (isApk ? 'apk' : (isPdf ? 'pdf' : 'img')) + '">' +
+    (isApk ? ICONS.download : (isPdf ? ICONS.pdf : ICONS.img)) + '</div></div>' +
     '<div class="tile-name">' + esc(f.name) + '</div>' +
-    '<div class="tile-meta">' + (isPdf ? 'PDF document' : 'Image') + '</div>';
+    '<div class="tile-meta">' + (isApk ? 'App file - tap to download' : (isPdf ? 'PDF document' : 'Image')) + '</div>';
 
   const actions = document.createElement('div');
   actions.className = 'tile-actions';
 
-  const pr = document.createElement('button');
-  pr.className = 'icon-btn';
-  pr.title = 'Print';
-  pr.innerHTML = ICONS.print;
-  pr.onclick = e => { e.stopPropagation(); printFile(f); };
+  if (!isApk) {
+    const pr = document.createElement('button');
+    pr.className = 'icon-btn';
+    pr.title = 'Print';
+    pr.innerHTML = ICONS.print;
+    pr.onclick = e => { e.stopPropagation(); printFile(f); };
+    actions.appendChild(pr);
+  }
 
   const dl = document.createElement('button');
   dl.className = 'icon-btn';
   dl.title = 'Download';
   dl.innerHTML = ICONS.download;
   dl.onclick = e => { e.stopPropagation(); downloadFile(f); };
-
-  actions.appendChild(pr);
   actions.appendChild(dl);
   el.appendChild(actions);
 
-  el.onclick = () => openItem(f);
+  el.onclick = () => (isApk ? downloadFile(f) : openItem(f));
   return el;
 }
 
