@@ -680,6 +680,17 @@ svg { display: block; }
 
 .badge.apk { background: #dcfce7; color: #15803d; }  
 
+/* Android app download line */
+.apk-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 12px; margin: 6px 0 10px;
+  background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px;
+  font-size: 13px; color: #166534;
+}
+.apk-bar button {
+  border: none; background: #16a34a; color: #fff;
+  padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+}  
   
 </style>
 </head>
@@ -1696,8 +1707,23 @@ function render(res) {
   const wrap = $('content');
   wrap.innerHTML = '';
 
-  if (!res.folders.length && !res.files.length) {
-    wrap.innerHTML = '<div class="empty">This folder is empty.</div>';
+  const apks = res.files.filter(f => f.mime === 'application/vnd.android.package-archive');
+  const files = res.files.filter(f => f.mime !== 'application/vnd.android.package-archive');
+
+  // Android app download: one slim line above the folders
+  apks.forEach(f => {
+    const bar = document.createElement('div');
+    bar.className = 'apk-bar';
+    bar.innerHTML = '<span>Android app: ' + esc(f.name) + '</span>';
+    const btn = document.createElement('button');
+    btn.textContent = 'Download';
+    btn.onclick = () => downloadFile(f);
+    bar.appendChild(btn);
+    wrap.appendChild(bar);
+  });
+
+  if (!res.folders.length && !files.length && !apks.length) {
+    wrap.insertAdjacentHTML('beforeend', '<div class="empty">This folder is empty.</div>');
     setStatus('');
     return;
   }
@@ -1710,17 +1736,17 @@ function render(res) {
     wrap.appendChild(g);
   }
 
-  if (res.files.length) {
-    wrap.insertAdjacentHTML('beforeend', '<div class="section-title">Files (' + res.files.length + ')</div>');
+  if (files.length) {
+    wrap.insertAdjacentHTML('beforeend', '<div class="section-title">Files (' + files.length + ')</div>');
     const g = document.createElement('div');
     g.className = 'grid';
-    res.files.forEach(f => g.appendChild(fileTile(f)));
+    files.forEach(f => g.appendChild(fileTile(f)));
     wrap.appendChild(g);
   }
 
   applyExpiryTips();
   updateChassisBox();
-  setStatus(res.folders.length + ' folders, ' + res.files.length + ' files');
+  setStatus(res.folders.length + ' folders, ' + files.length + ' files');
 }
 
 function folderTile(f) {
