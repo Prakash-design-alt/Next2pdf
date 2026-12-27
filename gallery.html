@@ -668,15 +668,6 @@ svg { display: block; }
   83% { transform: rotate(0deg); }
 }
 
-/* Update banner */
-#updateBar {
-  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 400; display: none;
-  align-items: center; justify-content: space-between; gap: 12px;
-  background: #1e293b; color: #fff; padding: 12px 14px; border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 14px;
-}
-#updateBar.show { display: flex; }
-#updateBar button { background: #facc15; color: #111827; border: none; border-radius: 8px; padding: 8px 12px; font-weight: 700; }
 
 .badge.apk { background: #dcfce7; color: #15803d; }  
 
@@ -691,6 +682,9 @@ svg { display: block; }
   border: none; background: #16a34a; color: #fff;
   padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
 }
+
+
+#updateBar { display: none !important; }
   
 </style>
 </head>
@@ -938,10 +932,6 @@ svg { display: block; }
     </div>
     <div id="expSheetBody"></div>
   </div>
-</div>
-
-<div id="updateBar">
-  <span>New Update is Available</span>
 </div>
   
 <!-- BUSY OVERLAY -->
@@ -1285,7 +1275,6 @@ async function start() {
   }
 
   // Less urgent data loads after the folder list is on screen
-  checkForUpdate(); 
   setTimeout(() => {
     loadExpiryMap();
     loadExpiring();
@@ -2644,16 +2633,8 @@ try {
 const APP_VERSION = '1.0.1'; // must match version.json when you publish
 
 async function checkForUpdate() {
-  try {
-    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
-    const v = await r.json();
-    if (v.version && v.version !== APP_VERSION) $('updateBar').classList.add('show');
-  } catch (e) {
-    // No connection or file missing: ignore
-  }
+  // Update banner removed
 }
-
-setInterval(checkForUpdate, 10 * 60 * 1000);  
   
 // ============================================================
 // EVENTS
