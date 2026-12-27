@@ -654,7 +654,11 @@ svg { display: block; }
     justify-content: center; gap: 8px; font-weight: 600; font-size: 15px;
   }
 }
-
+  
+/* iPhone guide link under the Android app bar */
+.apk-guide { font-size: 13px; color: #166534; margin: -4px 0 12px 4px; }
+.apk-guide a { color: #15803d; font-weight: 600; }
+  
 /* Bell that rings to draw attention to Turn on Alerts */
 .notify-btn { display: inline-flex; align-items: center; }
 .bell-ico { transform-origin: 50% 10%; animation: bellRing 2.4s ease-in-out infinite; }
@@ -1704,12 +1708,22 @@ function render(res) {
     const bar = document.createElement('div');
     bar.className = 'apk-bar';
     bar.innerHTML = '<span>Android app: ' + esc(f.name) + '</span>';
-    const btn = document.createElement('button');
-    btn.textContent = 'Download';
-    btn.onclick = () => downloadFile(f);
-    bar.appendChild(btn);
+    if (!IS_IOS) {
+      const btn = document.createElement('button');
+      btn.textContent = 'Download';
+      btn.onclick = () => downloadFile(f);
+      bar.appendChild(btn);
+    }
     wrap.appendChild(bar);
   });
+
+  // iPhone guide link, opens in a new window
+  if (apks.length) {
+    const guide = document.createElement('div');
+    guide.className = 'apk-guide';
+    guide.innerHTML = 'iPhone user? <a href="iphone-guide.html" target="_blank" rel="noopener">Open the iPhone install guide</a> (opens in a new window)';
+    wrap.appendChild(guide);
+  }
 
   if (!res.folders.length && !files.length && !apks.length) {
     wrap.insertAdjacentHTML('beforeend', '<div class="empty">This folder is empty.</div>');
