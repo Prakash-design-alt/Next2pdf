@@ -694,7 +694,21 @@ svg { display: block; }
 </head>
 
 <body>
-
+<script>
+window.addEventListener('error', function (e) {
+  var m = document.getElementById('loginErr');
+  if (m) m.textContent = 'Page error: ' + e.message;
+});
+setTimeout(function () {
+  var s = document.getElementById('splash');
+  if (s) s.style.display = 'none';
+  if (document.getElementById('appView').style.display !== 'block') {
+    document.getElementById('loginView').style.display = 'flex';
+    var m = document.getElementById('loginErr');
+    if (m && !m.textContent) m.textContent = 'The page did not finish loading. Reload with Ctrl+Shift+R, then send the error shown here.';
+  }
+}, 8000);
+</script>
 <!-- LOADING SCREEN -->
 <div id="splash">
   <div class="splash-logo">
