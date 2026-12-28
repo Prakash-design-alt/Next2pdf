@@ -2215,20 +2215,6 @@ async function printFile(f) {
     setStatus('Print failed: ' + e.message);
   }
 }
-  // Computers: print from the page as before
-  showBusy('Preparing print, please wait...');
-  try {
-    const res = await runServer('getPrintData', f.id);
-    if (res.mime === 'application/pdf') {
-      printPdfDirect(res.data);
-    } else {
-      await printPages([{ src: 'data:' + res.mime + ';base64,' + res.data }]);
-    }
-  } catch (e) {
-    hideBusy();
-    setStatus('Print failed: ' + e.message);
-  }
-}
 
 const IS_MOBILE = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');  
 
