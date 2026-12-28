@@ -695,20 +695,6 @@ svg { display: block; }
 
 <body>
 <script>
-window.addEventListener('error', function (e) {
-  var m = document.getElementById('loginErr');
-  if (m) m.textContent = 'Page error: ' + e.message;
-});
-setTimeout(function () {
-  var s = document.getElementById('splash');
-  if (s) s.style.display = 'none';
-  if (document.getElementById('appView').style.display !== 'block') {
-    document.getElementById('loginView').style.display = 'flex';
-    var m = document.getElementById('loginErr');
-    if (m && !m.textContent) m.textContent = 'The page did not finish loading. Reload with Ctrl+Shift+R, then send the error shown here.';
-  }
-}, 8000);
-</script>
 <!-- LOADING SCREEN -->
 <div id="splash">
   <div class="splash-logo">
@@ -1222,14 +1208,14 @@ function initGoogleSignIn() {
   google.accounts.id.prompt();
 }
 
-// If sign-in status is still unknown after 10 seconds, show the login screen with a message
+// If the sign-in check has not answered after 3 seconds (common on iPhone Safari), show the Google button anyway
 setTimeout(() => {
-  if (!authDecided) {
+  if (!firebase.auth().currentUser) {
     $('loginView').style.display = 'flex';
-    $('loginErr').textContent = 'Taking longer than usual. Check your connection and reload the page.';
     hideSplash();
+    initGoogleSignIn();
   }
-}, 10000);
+}, 3000);
 
 firebase.auth().onAuthStateChanged(user => {
   authDecided = true;
