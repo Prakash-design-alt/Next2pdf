@@ -1041,11 +1041,11 @@ function cacheGet(key) {
 function cacheSet(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
 }
-function showBusy(message) {
+function showBusy(message, ms) {
   $('busyText').textContent = message;
   $('busy').classList.add('show');
   clearTimeout(busyTimer);
-  busyTimer = setTimeout(hideBusy, 20000);
+  busyTimer = setTimeout(hideBusy, ms || 20000);
 }
 function hideBusy() {
   clearTimeout(busyTimer);
@@ -1134,7 +1134,34 @@ async function runServer(fn, ...args) {
   }
   return data.result;
 }
+  
+// ============================================================
+// FILE CACHE (remembers files already loaded, so repeat taps are instant)
+// ============================================================
 
+const fileCache = new Map();
+const fileInFlight = new Map();
+const FILE_CACHE_MAX = 12;
+
+function getFileData(f, fn) {
+  const key = fn + ':' + f.id;
+  if (fileCache.has(key)) return Promise.resolve(fileCache.get(key));
+  if (fileInFlight.has(key)) return fileInFlight.get(key);
+  const p = runServer(fn, f.id, f.name).then(res => {
+    fileInFlight.delete(key);
+    fileCache.set(key, res);
+    if (fileCache.size > FILE_CACHE_MAX) fileCache.delete(fileCache.keys().next().value);
+    return res;
+  }).catch(e => {
+    fileInFlight.delete(key);
+    throw e;
+  });
+  fileInFlight.set(key, p);
+  return p;
+}
+
+
+  
 // ============================================================
 // LOGIN (Google Identity Services: one tap, no redirect)
 // ============================================================
@@ -1633,7 +1660,7 @@ function loadCurrent() {
     setStatus('');
   }
 
-  runServer('listFolder', id)
+  runServer('listFolder', id, current().name)
     .then(res => {
       folderCache.set(id, res);
       if (id === rootId) cacheSet('rootList', res);
@@ -1814,6 +1841,7 @@ function fileTile(f) {
   el.appendChild(actions);
 
   el.onclick = () => (isApk ? downloadFile(f) : openItem(f));
+  if (!isApk) el.addEventListener('pointerdown', () => { getFileData(f, 'getViewData').catch(() => {}); });
   return el;
 }
 
@@ -2104,9 +2132,12 @@ async function openAtFolder(at) {
 // ============================================================
 
 async function downloadFile(f) {
-  setStatus('Preparing ' + f.name + '...');
+  if (!fileCache.has('getImageData:' + f.id)) {
+    showBusy('Downloading ' + f.name + ', please wait...', 120000);
+  }
+  setStatus('');
   try {
-    const res = await runServer('getImageData', f.id);
+    const res = await getFileData(f, 'getImageData');
     const url = URL.createObjectURL(new Blob([base64ToBytes(res.data)], { type: res.mime }));
     const a = document.createElement('a');
     a.href = url;
@@ -2118,15 +2149,59 @@ async function downloadFile(f) {
     setStatus('Downloaded ' + f.name);
   } catch (e) {
     setStatus('Download failed: ' + e.message);
+  } finally {
+    hideBusy();
   }
 }
-
 // ============================================================
 // PRINT
 // PDFs print from the original file. Photos print one per sheet.
 // ============================================================
 
 async function printFile(f) {
+  if (IS_MOBILE) {
+    // Open the tab first, so the phone's pop-up blocker allows it
+    const win = window.open('', '_blank');
+    if (!fileCache.has('getImageData:' + f.id)) showBusy('Preparing print, please wait...', 60000);
+    try {
+      const res = await getFileData(f, 'getImageData');
+      hideBusy();
+      const blobUrl = URL.createObjectURL(new Blob([base64ToBytes(res.data)], { type: res.mime }));
+      if (res.mime === 'application/pdf') {
+        if (win) win.location.href = blobUrl;
+        else window.open(blobUrl, '_blank');
+      } else {
+        const page = '<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>' +
+          '<body style="margin:0"><img src="' + blobUrl + '" style="width:100%;height:auto">' +
+          '<script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>';
+        const pageUrl = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
+        if (win) win.location.href = pageUrl;
+        else window.open(pageUrl, '_blank');
+      }
+      setStatus('Choose your printer in the print screen');
+    } catch (e) {
+      hideBusy();
+      if (win) win.close();
+      setStatus('Print failed: ' + e.message);
+    }
+    return;
+  }
+
+  // Computers: print from the page
+  if (!fileCache.has('getImageData:' + f.id)) showBusy('Preparing print, please wait...');
+  try {
+    const res = await getFileData(f, 'getImageData');
+    if (res.mime === 'application/pdf') {
+      printPdfDirect(res.data);
+    } else {
+      await printPages([{ src: 'data:' + res.mime + ';base64,' + res.data }]);
+    }
+  } catch (e) {
+    hideBusy();
+    setStatus('Print failed: ' + e.message);
+  }
+}
+  // Computers: print from the page as before
   showBusy('Preparing print, please wait...');
   try {
     const res = await runServer('getPrintData', f.id);
@@ -2140,6 +2215,8 @@ async function printFile(f) {
     setStatus('Print failed: ' + e.message);
   }
 }
+
+const IS_MOBILE = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');  
 
 function printPdfDirect(b64) {
   const frame = $('printFrame');
@@ -2262,7 +2339,7 @@ async function openPdf(f) {
   try {
     if (!window.pdfjsLib) throw new Error('PDF viewer library did not load');
 
-    const res = await runServer('getViewData', f.id);
+    const res = await getFileData(f, 'getViewData');
     const pdf = await pdfjsLib.getDocument({ data: base64ToBytes(res.data) }).promise;
 
     showViewer(f.name + ' (' + pdf.numPages + ' pages)', 'pdf');
@@ -2297,7 +2374,7 @@ async function openImage(f) {
   openViewerLoading(f.name);
   setStatus('');
   try {
-    const res = await runServer('getViewData', f.id);
+    const res = await getFileData(f, 'getViewData');
     showViewer(f.name, 'image');
     $('viewerImg').src = 'data:' + res.mime + ';base64,' + res.data;
     setStatus(prev);
