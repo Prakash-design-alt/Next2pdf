@@ -856,6 +856,10 @@ svg { display: block; }
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       Print
     </button>
+    <button id="viewerShareBtn" class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
+      Share
+    </button>    
     <button id="viewerDownloadBtn" class="btn primary">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
       Download
@@ -966,6 +970,7 @@ firebase.initializeApp({
   appId: '1:1030738699284:web:112e137afd9e9f9b96f301'
 });
 const VAPID_KEY = 'BJsYdardhavXjc2gG2hgYsiuO0565A3ZLOwpZV_0lpuwRteqHXyjPiBdcXP0lMlDcfJrvn6Q4VrkpOqbezB-ngM';
+firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});  
 
 // ============================================================
 // BACKEND AND PDF.JS
@@ -988,7 +993,8 @@ const ICONS = {
   pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>',
   img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>',
-  print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>'
+  print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>',  
 };
 
 // ============================================================
@@ -1207,18 +1213,28 @@ function initGoogleSignIn() {
   google.accounts.id.prompt();
 }
 
-// If the sign-in check has not answered after 3 seconds (common on iPhone Safari), show the Google button anyway
+// Show the Google button only when there is no saved sign-in. If there is one, keep the loading screen
+// until Firebase restores it (iPhone can take a few seconds).
 setTimeout(() => {
-  if (!firebase.auth().currentUser) {
+  if (!firebase.auth().currentUser && !localStorage.getItem('lastEmail')) {
     $('loginView').style.display = 'flex';
     hideSplash();
     initGoogleSignIn();
   }
 }, 3000);
 
+// Last resort: if the saved sign-in still has not come back after 15 seconds, show the Google button
+setTimeout(() => {
+  if (!firebase.auth().currentUser) {
+    $('loginView').style.display = 'flex';
+    hideSplash();
+    initGoogleSignIn();
+  }
+}, 15000);
+
 firebase.auth().onAuthStateChanged(user => {
   authDecided = true;
-
+  if (!user && localStorage.getItem('lastEmail') && !window.userSignedOut) return; // keep waiting for the saved sign-in
   if (user) {
     const email = (user.email || '').toLowerCase();
     localStorage.setItem('lastEmail', email);
@@ -1256,6 +1272,8 @@ firebase.auth().onAuthStateChanged(user => {
 
 // Sign out, and stop Google from signing the same account straight back in
 $('logoutBtn').onclick = () => {
+  window.userSignedOut = true;
+  localStorage.removeItem('lastEmail');
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
   firebase.auth().signOut();
 };
@@ -1831,6 +1849,13 @@ function fileTile(f) {
     actions.appendChild(pr);
   }
 
+  const sh = document.createElement('button');
+  sh.className = 'icon-btn';
+  sh.title = 'Share';
+  sh.innerHTML = ICONS.share;
+  sh.onclick = e => { e.stopPropagation(); shareFile(f); };
+  actions.appendChild(sh);
+
   const dl = document.createElement('button');
   dl.className = 'icon-btn';
   dl.title = 'Download';
@@ -2126,30 +2151,73 @@ async function openAtFolder(at) {
   }
 }
 
-// ============================================================
-// DOWNLOAD
-// ============================================================
+// Shows a button in the overlay. Phones only allow sharing from a tap, so the tap is asked for here.
+function askTap(label, onTap) {
+  clearTimeout(busyTimer);
+  const box = $('busyText');
+  box.innerHTML = '';
+  const b = document.createElement('button');
+  b.className = 'btn primary';
+  b.textContent = label;
+  b.onclick = () => { hideBusy(); onTap(); };
+  box.appendChild(b);
+  $('busy').classList.add('show');
+}
 
-async function downloadFile(f) {
-  if (!fileCache.has('getImageData:' + f.id)) {
-    showBusy('Downloading ' + f.name + ', please wait...', 120000);
+function saveBlob(file, name) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function doShare(file, name) {
+  const canShareFile = navigator.share && navigator.canShare && navigator.canShare({ files: [file] });
+  if (!canShareFile) {
+    saveBlob(file, name);
+    setStatus('Downloaded ' + name);
+    return;
   }
-  setStatus('');
+  try {
+    await navigator.share({ files: [file], title: name });
+    setStatus('Shared ' + name);
+  } catch (e) {
+    if (e.name !== 'AbortError') setStatus('Share failed: ' + e.message);
+  }
+}
+
+async function shareFile(f) {
+  showBusy('Preparing ' + f.name + ', please wait...', 120000);
   try {
     const res = await getFileData(f, 'getImageData');
-    const url = URL.createObjectURL(new Blob([base64ToBytes(res.data)], { type: res.mime }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = f.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-    setStatus('Downloaded ' + f.name);
+    const file = new File([base64ToBytes(res.data)], f.name, { type: res.mime || 'application/octet-stream' });
+    askTap('Tap to share ' + f.name, () => doShare(file, f.name));
   } catch (e) {
-    setStatus('Download failed: ' + e.message);
-  } finally {
     hideBusy();
+    setStatus('Share failed: ' + e.message);
+  }
+}
+
+async function downloadFile(f) {
+  showBusy('Downloading ' + f.name + ', please wait...', 120000);
+  try {
+    const res = await getFileData(f, 'getImageData');
+    const file = new File([base64ToBytes(res.data)], f.name, { type: res.mime || 'application/octet-stream' });
+    if (IS_MOBILE) {
+      // Phones open the share sheet, where the file can be saved to Downloads or Files
+      askTap('Tap to save ' + f.name, () => doShare(file, f.name));
+    } else {
+      hideBusy();
+      saveBlob(file, f.name);
+      setStatus('Downloaded ' + f.name);
+    }
+  } catch (e) {
+    hideBusy();
+    setStatus('Download failed: ' + e.message);
   }
 }
 // ============================================================
@@ -2749,6 +2817,7 @@ $('chassisCopy').onclick = copyChassis;
 $('closeBtn').onclick = closeViewer;
 $('viewerDownloadBtn').onclick = () => { if (viewerFile) downloadFile(viewerFile); };
 $('viewerPrintBtn').onclick = () => { if (viewerFile) printFile(viewerFile); };
+$('viewerShareBtn').onclick = () => { if (viewerFile) shareFile(viewerFile); };  
 
 $('viewer').addEventListener('click', e => {
   if (e.target.classList.contains('viewer-body')) closeViewer();
