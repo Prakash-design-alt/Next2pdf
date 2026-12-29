@@ -690,6 +690,16 @@ svg { display: block; }
 
 #updateBar { display: none !important; }
   
+/* Small labelled action buttons on file tiles */
+.act { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.act span { font-size: 10px; color: var(--muted); line-height: 1; }
+.tile-actions { gap: 8px; }
+/* Green share button on file tiles and in the viewer */
+.act:last-child .icon-btn { color: #16a34a; border-color: #bbf7d0; }
+.act:last-child .icon-btn:hover { color: #15803d; border-color: #86efac; }
+.act:last-child span { color: #16a34a; }
+#viewerShareBtn { color: #16a34a; border-color: #bbf7d0; }  
+  
 </style>
 </head>
 
@@ -855,15 +865,15 @@ svg { display: block; }
     <button id="viewerPrintBtn" class="btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
       Print
-    </button>
-    <button id="viewerShareBtn" class="btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
-      Share
-    </button>    
+    </button>  
     <button id="viewerDownloadBtn" class="btn primary">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
       Download
     </button>
+    <button id="viewerShareBtn" class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
+      Share
+    </button>      
     <button id="closeBtn" class="btn">Close</button>
   </div>
   <div class="viewer-body">
@@ -994,7 +1004,7 @@ const ICONS = {
   img: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>',
   print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
-  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>',  
+  share: '<svg viewBox="0 0 24 24" fill="#22c55e"><path d="M14 3v4c-5.5.2-9.2 2.8-10.9 8.2 2.3-3.1 5.4-4.6 10.9-4.6v4l7-6.4z"/></svg>',
 };
 
 // ============================================================
@@ -1824,7 +1834,7 @@ function folderTile(f) {
 
   return el;
 }
-
+  
 function fileTile(f) {
   const isPdf = f.mime === 'application/pdf';
   const isApk = f.mime === 'application/vnd.android.package-archive';
@@ -1840,35 +1850,32 @@ function fileTile(f) {
   const actions = document.createElement('div');
   actions.className = 'tile-actions';
 
-  if (!isApk) {
-    const pr = document.createElement('button');
-    pr.className = 'icon-btn';
-    pr.title = 'Print';
-    pr.innerHTML = ICONS.print;
-    pr.onclick = e => { e.stopPropagation(); printFile(f); };
-    actions.appendChild(pr);
-  }
+  // Helper: an icon button with its label written underneath
+  const makeAct = (icon, label, onClick) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'act';
+    const b = document.createElement('button');
+    b.className = 'icon-btn';
+    b.title = label;
+    b.innerHTML = icon;
+    b.onclick = e => { e.stopPropagation(); onClick(); };
+    const t = document.createElement('span');
+    t.textContent = label;
+    wrap.appendChild(b);
+    wrap.appendChild(t);
+    return wrap;
+  };
 
-  const sh = document.createElement('button');
-  sh.className = 'icon-btn';
-  sh.title = 'Share';
-  sh.innerHTML = ICONS.share;
-  sh.onclick = e => { e.stopPropagation(); shareFile(f); };
-  actions.appendChild(sh);
-
-  const dl = document.createElement('button');
-  dl.className = 'icon-btn';
-  dl.title = 'Download';
-  dl.innerHTML = ICONS.download;
-  dl.onclick = e => { e.stopPropagation(); downloadFile(f); };
-  actions.appendChild(dl);
+  if (!isApk) actions.appendChild(makeAct(ICONS.print, 'Print', () => printFile(f)));
+  actions.appendChild(makeAct(ICONS.download, 'Download', () => downloadFile(f)));
+  actions.appendChild(makeAct(ICONS.share, 'Share', () => shareFile(f)));
   el.appendChild(actions);
 
   el.onclick = () => (isApk ? downloadFile(f) : openItem(f));
   if (!isApk) el.addEventListener('pointerdown', () => { getFileData(f, 'getViewData').catch(() => {}); });
   return el;
 }
-
+  
 // ============================================================
 // FOLDER MENU (three dots) AND EXPIRY SHEET
 // ============================================================
