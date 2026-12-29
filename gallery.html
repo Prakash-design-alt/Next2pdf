@@ -699,6 +699,39 @@ svg { display: block; }
 .act:last-child .icon-btn:hover { color: #15803d; border-color: #86efac; }
 .act:last-child span { color: #16a34a; }
 #viewerShareBtn { color: #16a34a; border-color: #bbf7d0; }  
+
+/* File action icons: own row under the file name, no overlap */
+.tile-actions {
+  position: static; opacity: 1; display: flex; justify-content: space-around;
+  gap: 4px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+.tile .act { flex: 1; }
+.act { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+
+/* Viewer: close button always visible, tools wrap on phones */
+.viewer-bar { justify-content: space-between; }
+.viewer-x {
+  width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--border);
+  background: #fff; font-size: 26px; line-height: 1; color: var(--text); flex-shrink: 0;
+}
+.viewer-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.viewer-tools .btn { padding: 8px 12px; }
+.viewer-tools .btn:disabled { opacity: .4; }
+.zoom-label { min-width: 52px; text-align: center; font-size: 13px; font-weight: 600; color: var(--text); }
+.viewer-body { padding: 12px; }
+.viewer-pages { display: block; }
+.viewer-pages canvas { display: block; margin: 0 auto 16px; max-width: none; }
+.viewer-image { display: block; }
+.viewer-image img { display: block; margin: 0 auto; max-width: none; height: auto; }
+@media (max-width: 720px) {
+  .viewer-title { font-size: 14px; }
+  .viewer-tools { gap: 6px; padding: 8px 10px; }
+  .viewer-tools .btn { padding: 8px 10px; font-size: 13px; }
+  .viewer-tools .btn svg { display: none; }
+}  
   
 </style>
 </head>
@@ -862,19 +895,17 @@ svg { display: block; }
 <div id="viewer">
   <div class="viewer-bar">
     <span id="viewerTitle" class="viewer-title"></span>
-    <button id="viewerPrintBtn" class="btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-      Print
-    </button>  
-    <button id="viewerDownloadBtn" class="btn primary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-      Download
-    </button>
-    <button id="viewerShareBtn" class="btn">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></svg>
-      Share
-    </button>      
-    <button id="closeBtn" class="btn">Close</button>
+    <button id="closeBtn" class="viewer-x" title="Close">×</button>
+  </div>
+  <div class="viewer-tools">
+    <button id="viewerPrevBtn" class="btn" title="Previous file">‹ Prev</button>
+    <button id="viewerNextBtn" class="btn" title="Next file">Next ›</button>
+    <button id="zoomOutBtn" class="btn" title="Zoom out">−</button>
+    <span id="zoomLabel" class="zoom-label">100%</span>
+    <button id="zoomInBtn" class="btn" title="Zoom in">+</button>
+    <button id="viewerPrintBtn" class="btn">Print</button>
+    <button id="viewerDownloadBtn" class="btn primary">Download</button>
+    <button id="viewerShareBtn" class="btn">Share</button>
   </div>
   <div class="viewer-body">
     <div id="viewerLoading" class="loader viewer-loading">
@@ -1756,6 +1787,7 @@ function render(res) {
 
   const apks = res.files.filter(f => f.mime === 'application/vnd.android.package-archive');
   const files = res.files.filter(f => f.mime !== 'application/vnd.android.package-archive');
+  viewableFiles = files.filter(isViewable);  
 
   // Android app download: one slim line above the folders
   apks.forEach(f => {
@@ -2354,10 +2386,22 @@ async function printPages(pages) {
 }
 
 // ============================================================
-// VIEWER
+// VIEWER (zoom, and previous or next file in the same folder)
 // ============================================================
 
+let viewableFiles = [];
+let viewerZoom = 1;
+let viewerPdfDoc = null;
+let pdfRenderToken = 0;
+let zoomTimer = null;
+
+function isViewable(f) {
+  return f.mime === 'application/pdf' || f.mime.indexOf('image/') === 0;
+}
+
 function openItem(f) {
+  viewerFile = f;
+  viewerZoom = 1;
   return f.mime === 'application/pdf' ? openPdf(f) : openImage(f);
 }
 
@@ -2372,8 +2416,8 @@ function openViewerLoading(title) {
 function showViewer(title, mode) {
   $('viewerTitle').textContent = title;
   $('viewerLoading').style.display = 'none';
-  $('viewerPages').style.display = mode === 'pdf' ? 'flex' : 'none';
-  $('viewerImage').style.display = mode === 'image' ? 'flex' : 'none';
+  $('viewerPages').style.display = mode === 'pdf' ? 'block' : 'none';
+  $('viewerImage').style.display = mode === 'image' ? 'block' : 'none';
   $('viewer').classList.add('show');
 }
 
@@ -2391,37 +2435,87 @@ function isBlankCanvas(canvas) {
   return true;
 }
 
+// Position of the open file in the folder list, or -1
+function viewerIndex() {
+  return viewerFile ? viewableFiles.findIndex(x => x.id === viewerFile.id) : -1;
+}
+
+function updateViewerTools() {
+  const i = viewerIndex();
+  const n = viewableFiles.length;
+  $('viewerPrevBtn').disabled = i <= 0;
+  $('viewerNextBtn').disabled = i < 0 || i >= n - 1;
+  $('zoomOutBtn').disabled = viewerZoom <= 0.5;
+  $('zoomInBtn').disabled = viewerZoom >= 4;
+  $('zoomLabel').textContent = Math.round(viewerZoom * 100) + '%';
+}
+
+function viewerStep(d) {
+  const i = viewerIndex();
+  const next = viewableFiles[i + d];
+  if (i < 0 || !next) return;
+  openItem(next);
+}
+
+function setZoom(z) {
+  viewerZoom = Math.min(4, Math.max(0.5, Math.round(z * 100) / 100));
+  updateViewerTools();
+  if (viewerPdfDoc) {
+    clearTimeout(zoomTimer);
+    zoomTimer = setTimeout(renderPdfPages, 150);
+  } else {
+    applyImageZoom();
+  }
+}
+
+function applyImageZoom() {
+  $('viewerImg').style.width = (viewerZoom * 100) + '%';
+}
+
+// Draws every PDF page at the current zoom, so text stays sharp when zoomed in
+async function renderPdfPages() {
+  if (!viewerPdfDoc) return;
+  const token = ++pdfRenderToken;
+  const pages = $('viewerPages');
+  pages.innerHTML = '';
+
+  const fit = Math.min(window.innerWidth * 0.95, 1000);
+  const cssWidth = fit * viewerZoom;
+  // Sharper on phones with high-density screens, but capped to keep memory safe
+  const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(1, 4000 / cssWidth));
+
+  for (let n = 1; n <= viewerPdfDoc.numPages; n++) {
+    const page = await viewerPdfDoc.getPage(n);
+    if (token !== pdfRenderToken) return;
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: (cssWidth / base.width) * dpr });
+
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    canvas.style.width = cssWidth + 'px';
+    canvas.style.height = (viewport.height / dpr) + 'px';
+
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+    if (token !== pdfRenderToken) return;
+    if (isBlankCanvas(canvas)) continue;
+    pages.appendChild(canvas);
+  }
+}
+
 async function openPdf(f) {
   const prev = $('status').textContent;
-  viewerFile = f;
+  pdfRenderToken++;
+  viewerPdfDoc = null;
   openViewerLoading(f.name);
   setStatus('');
   try {
     if (!window.pdfjsLib) throw new Error('PDF viewer library did not load');
-
     const res = await getFileData(f, 'getViewData');
-    const pdf = await pdfjsLib.getDocument({ data: base64ToBytes(res.data) }).promise;
-
-    showViewer(f.name + ' (' + pdf.numPages + ' pages)', 'pdf');
-    const pages = $('viewerPages');
-    pages.innerHTML = '';
-
-    const width = Math.min(window.innerWidth * 0.9, 900);
-    for (let n = 1; n <= pdf.numPages; n++) {
-      const page = await pdf.getPage(n);
-      const base = page.getViewport({ scale: 1 });
-      const scale = (width / base.width) * (window.devicePixelRatio > 1 ? 1.25 : 1);
-      const viewport = page.getViewport({ scale: scale });
-
-      const canvas = document.createElement('canvas');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
-
-      if (isBlankCanvas(canvas)) continue;
-      pages.appendChild(canvas);
-    }
+    viewerPdfDoc = await pdfjsLib.getDocument({ data: base64ToBytes(res.data) }).promise;
+    showViewer(f.name + ' (' + viewerPdfDoc.numPages + ' pages)', 'pdf');
+    updateViewerTools();
+    await renderPdfPages();
     setStatus(prev);
   } catch (e) {
     closeViewerOnError(f, e);
@@ -2430,13 +2524,16 @@ async function openPdf(f) {
 
 async function openImage(f) {
   const prev = $('status').textContent;
-  viewerFile = f;
+  pdfRenderToken++;
+  viewerPdfDoc = null;
   openViewerLoading(f.name);
   setStatus('');
   try {
     const res = await getFileData(f, 'getViewData');
     showViewer(f.name, 'image');
     $('viewerImg').src = 'data:' + res.mime + ';base64,' + res.data;
+    applyImageZoom();
+    updateViewerTools();
     setStatus(prev);
   } catch (e) {
     closeViewerOnError(f, e);
@@ -2444,13 +2541,14 @@ async function openImage(f) {
 }
 
 function closeViewer() {
+  pdfRenderToken++;
+  viewerPdfDoc = null;
   $('viewer').classList.remove('show');
   $('viewerLoading').style.display = 'none';
   $('viewerPages').innerHTML = '';
   $('viewerImg').src = '';
   viewerFile = null;
 }
-
 // ============================================================
 // DRIVE GROUP CHAT
 // ============================================================
@@ -2824,7 +2922,11 @@ $('chassisCopy').onclick = copyChassis;
 $('closeBtn').onclick = closeViewer;
 $('viewerDownloadBtn').onclick = () => { if (viewerFile) downloadFile(viewerFile); };
 $('viewerPrintBtn').onclick = () => { if (viewerFile) printFile(viewerFile); };
-$('viewerShareBtn').onclick = () => { if (viewerFile) shareFile(viewerFile); };  
+$('viewerShareBtn').onclick = () => { if (viewerFile) shareFile(viewerFile); };
+$('viewerPrevBtn').onclick = () => viewerStep(-1);
+$('viewerNextBtn').onclick = () => viewerStep(1);
+$('zoomInBtn').onclick = () => setZoom(viewerZoom + 0.25);
+$('zoomOutBtn').onclick = () => setZoom(viewerZoom - 0.25);  
 
 $('viewer').addEventListener('click', e => {
   if (e.target.classList.contains('viewer-body')) closeViewer();
