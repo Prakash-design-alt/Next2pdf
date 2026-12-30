@@ -2265,6 +2265,20 @@ async function downloadFile(f) {
 // ============================================================
 
 async function printFile(f) {
+  // Desktop app: open the file in the PC's default viewer, where print preview is available
+  if (window.altemaDesktop) {
+    showBusy('Opening ' + f.name + '...', 60000);
+    try {
+      const res = await getFileData(f, 'getImageData');
+      const ok = await window.altemaDesktop.openFile(f.name, res.data, res.mime);
+      setStatus(ok ? 'Opened. Print from the viewer window.' : 'Could not open the file.');
+    } catch (e) {
+      setStatus('Print failed: ' + e.message);
+    } finally {
+      hideBusy();
+    }
+    return;
+  }
   if (IS_MOBILE) {
     // Open the tab first, so the phone's pop-up blocker allows it
     const win = window.open('', '_blank');
