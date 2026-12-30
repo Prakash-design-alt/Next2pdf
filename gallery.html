@@ -3057,7 +3057,8 @@ let uploadBusy = false;
 const UPLOAD_LIMIT = 20 * 1024 * 1024;
 
 function setUploadVisible() {
-  $('uploadBar').classList.toggle('show', userRole !== 'none');
+  // Uploads now happen only on the admin page
+  $('uploadBar').classList.remove('show');
 }
 
 function roleLabel() {
@@ -3281,16 +3282,6 @@ $('addFilesBtn').onclick = () => $('fileInput').click();
 $('addFolderBtn').onclick = () => $('folderInput').click();
 $('fileInput').onchange = e => { const files = Array.from(e.target.files); e.target.value = ''; uploadTree(currentFolderId(), files); };
 $('folderInput').onchange = e => { const files = Array.from(e.target.files); e.target.value = ''; uploadTree(currentFolderId(), files); };
-
-// Drag and drop anywhere on the gallery
-['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => {
-  if (userRole === 'none' || $('appView').style.display !== 'block') return;
-  if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
-  e.preventDefault();
-  $('dropHint').classList.add('show');
-}));
-document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('dropHint').classList.remove('show'); });
-document.addEventListener('drop', handleDrop);
 
 // Version bar close
 $('verClose').onclick = () => $('verBar').classList.remove('show');
