@@ -1803,7 +1803,7 @@ function render(res) {
      if (isWin) {
       const btn = document.createElement('button');
       btn.textContent = 'Download';
-      btn.onclick = () => showWinNotice(f.url);
+      btn.onclick = () => showWinNotice(f.url, f.name);
       bar.appendChild(btn);
     } else if (!IS_IOS) {
       const btn = document.createElement('button');
@@ -2911,7 +2911,7 @@ async function checkForUpdate() {
 }
 
 // Shows a notice before the Windows app download opens Google Drive's warning page
-function showWinNotice(url) {
+function showWinNotice(url, name) {
   clearTimeout(busyTimer);
   const box = $('busyText');
   box.innerHTML = '';
@@ -2923,7 +2923,11 @@ function showWinNotice(url) {
   const go = document.createElement('button');
   go.className = 'btn primary';
   go.textContent = 'Continue to download';
-  go.onclick = () => { hideBusy(); window.open(url, '_blank', 'noopener'); };
+  go.onclick = () => {
+    hideBusy();
+    runServer('downloadApp', name, DEVICE).catch(() => {});
+    window.open(url, '_blank', 'noopener');
+  };
 
   const cancel = document.createElement('button');
   cancel.className = 'btn';
