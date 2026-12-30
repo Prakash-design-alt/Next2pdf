@@ -1800,14 +1800,11 @@ function render(res) {
     bar.className = 'apk-bar';
     const isWin = !!f.url;
     bar.innerHTML = '<span>' + (isWin ? 'Windows app: ' : 'Android app: ') + esc(f.name) + '</span>';
-    if (isWin) {
-      const a = document.createElement('a');
-      a.className = 'apk-dl';
-      a.href = f.url;
-      a.target = '_blank';
-      a.rel = 'noopener';
-      a.textContent = 'Download';
-      bar.appendChild(a);
+     if (isWin) {
+      const btn = document.createElement('button');
+      btn.textContent = 'Download';
+      btn.onclick = () => showWinNotice(f.url);
+      bar.appendChild(btn);
     } else if (!IS_IOS) {
       const btn = document.createElement('button');
       btn.textContent = 'Download';
@@ -2911,6 +2908,33 @@ const APP_VERSION = '1.0.1'; // must match version.json when you publish
 
 async function checkForUpdate() {
   // Update banner removed
+}
+
+// Shows a notice before the Windows app download opens Google Drive's warning page
+function showWinNotice(url) {
+  clearTimeout(busyTimer);
+  const box = $('busyText');
+  box.innerHTML = '';
+
+  const msg = document.createElement('div');
+  msg.style.cssText = 'max-width:320px;text-align:center;line-height:1.5;font-size:14px;';
+  msg.textContent = "Google Drive will show a warning that it can't scan this app. This is normal. On the next page, tap 'Download anyway' to get the file.";
+
+  const go = document.createElement('button');
+  go.className = 'btn primary';
+  go.textContent = 'Continue to download';
+  go.onclick = () => { hideBusy(); window.open(url, '_blank', 'noopener'); };
+
+  const cancel = document.createElement('button');
+  cancel.className = 'btn';
+  cancel.style.marginTop = '8px';
+  cancel.textContent = 'Cancel';
+  cancel.onclick = hideBusy;
+
+  box.appendChild(msg);
+  box.appendChild(go);
+  box.appendChild(cancel);
+  $('busy').classList.add('show');
 }
   
 // ============================================================
