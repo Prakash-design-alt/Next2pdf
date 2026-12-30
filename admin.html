@@ -19,6 +19,7 @@ body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--b
 .btn { display:inline-block; padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; font-family:inherit; }
 .btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
 .btn.warn { background:#f59e0b; color:#111827; border-color:#f59e0b; }
+.btn.danger { background:#fff5f5; color:var(--red); border-color:#fecaca; }
 .btn.sm { padding:5px 10px; font-size:12px; }
 .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0; }
 .tab { padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:13px; cursor:pointer; font-family:inherit; }
@@ -36,13 +37,28 @@ h3 { font-size:15px; margin:16px 0 8px; }
 .form { display:flex; gap:8px; flex-wrap:wrap; }
 .form input, .box { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; }
 .box { width:100%; }
+.fbar { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.fbtns { display:flex; gap:8px; flex-wrap:wrap; }
+.crumbs { font-size:14px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.crumb { border:none; background:none; color:var(--primary); font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; padding:4px 6px; }
+.drop { border:2px dashed #bfdbfe; border-radius:12px; padding:14px; text-align:center; color:var(--muted); font-size:13px; margin-bottom:12px; }
+.drop.over { background:#eff6ff; border-color:var(--primary); color:var(--primary); }
+.frow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--border); font-size:14px; flex-wrap:wrap; }
+.fname { border:none; background:none; color:var(--text); font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; text-align:left; padding:0; }
+.fname.folder::before { content:"📁 "; }
+.fname.file::before { content:"📄 "; }
+.fmeta { font-size:12px; color:var(--muted); }
+.fstatus { font-size:13px; color:var(--primary); min-height:18px; margin:6px 0; }
+#dupModal { position:fixed; inset:0; background:rgba(15,23,42,.65); display:none; align-items:center; justify-content:center; padding:16px; z-index:300; }
+#dupModal.show { display:flex; }
+#dupModal .card { max-width:420px; width:100%; }
 </style>
 </head>
 <body>
 <div class="bg-word"><span>Admin &amp; Editor</span></div>
 <div class="wrap">
   <div class="top">
-    <a class="btn" href="gallery.html">&larr; Back to gallery</a>
+    <a class="btn" href="gallery.html">&larr; Open gallery</a>
     <div class="title">Admin &amp; Editor</div>
     <span id="who" class="who"></span>
   </div>
@@ -53,6 +69,21 @@ h3 { font-size:15px; margin:16px 0 8px; }
   </div>
 </div>
 
+<input type="file" id="fileInput" multiple hidden>
+<input type="file" id="folderInput" webkitdirectory multiple hidden>
+
+<div id="dupModal">
+  <div class="card">
+    <h3 style="margin-top:0">File already exists</h3>
+    <p id="dupText" class="muted"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button id="dupSkip" class="btn">Skip</button>
+      <button id="dupReplace" class="btn primary">Replace</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbz3aKtS-j9NusJxNbyQkwXTybXluoqghw4uXTq1wp3mb3UcIEiKqw1g3IBSMvnL816KwQ/exec';
 firebase.initializeApp({
@@ -65,12 +96,19 @@ firebase.initializeApp({
 const $ = id => document.getElementById(id);
 const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const TABS = [
-  ['activity', 'Activity'], ['devices', 'Devices'], ['terms', 'Terms accepted'],
+const ADMIN_TABS = [
+  ['files', 'Files'], ['activity', 'Activity'], ['devices', 'Devices'], ['terms', 'Terms accepted'],
   ['failed', 'Failed access'], ['staff', 'Staff'], ['settings', 'Settings'],
   ['notify', 'Send alert'], ['notice', 'Notice board'], ['version', 'App version'],
   ['topfiles', 'Top files'], ['time', 'Time spent'], ['reset', 'Reset Terms'], ['export', 'Export log']
 ];
+const EDITOR_TABS = [['files', 'Files']];
+
+let userRole = 'none';
+let fRoot = null;
+let fStack = [];
+let uploadBusy = false;
+const UPLOAD_LIMIT = 20 * 1024 * 1024;
 
 async function runServer(fn, ...args) {
   const user = firebase.auth().currentUser;
@@ -125,9 +163,288 @@ function renderSettings(d) {
     '<button class="btn warn" data-act="winOff">Turn off</button>';
 }
 
+// ============================================================
+// FILES TAB: browse Drive, upload files and folders, delete
+// ============================================================
+
+function setFStatus(t) { const el = $('fStatus'); if (el) el.textContent = t; }
+
+async function showFiles() {
+  $('content').innerHTML =
+    '<div class="fbar"><nav id="crumbs" class="crumbs"></nav>' +
+    '<div class="fbtns"><button class="btn primary" id="upFileBtn">+ Upload file</button>' +
+    '<button class="btn" id="upFolderBtn">+ Upload folder</button></div></div>' +
+    '<div id="fStatus" class="fstatus"></div>' +
+    '<div id="dropZone" class="drop">Drag files or folders here to upload into this folder</div>' +
+    '<div id="fileList"></div>';
+  try {
+    if (!fRoot) {
+      fRoot = await runServer('getRootId');
+      fStack = [{ id: fRoot, name: 'Home' }];
+    }
+    await loadFiles();
+  } catch (e) {
+    $('fileList').innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+  }
+}
+
+async function loadFiles() {
+  const cur = fStack[fStack.length - 1];
+  renderCrumbs();
+  $('fileList').innerHTML = '<div class="muted">Loading...</div>';
+  const res = await runServer('refreshFolder', cur.id);
+  renderList(res);
+}
+
+function renderCrumbs() {
+  $('crumbs').innerHTML = fStack.map((f, i) =>
+    '<button class="crumb" data-crumb="' + i + '">' + esc(f.name) + '</button>' +
+    (i < fStack.length - 1 ? '<span class="muted">/</span>' : '')
+  ).join('');
+}
+
+function renderList(res) {
+  const folders = res.folders || [];
+  const files = res.files || [];
+  if (!folders.length && !files.length) {
+    $('fileList').innerHTML = '<div class="muted">This folder is empty. Upload files or folders above.</div>';
+    return;
+  }
+  let html = '';
+  folders.forEach(f => {
+    html += '<div class="frow"><button class="fname folder" data-enter="' + esc(f.id) + '" data-name="' + esc(f.name) + '">' + esc(f.name) + '</button>' +
+      '<button class="btn sm danger" data-del="' + esc(f.id) + '" data-name="' + esc(f.name) + '">Delete</button></div>';
+  });
+  files.forEach(f => {
+    html += '<div class="frow"><span><span class="fname file">' + esc(f.name) + '</span> <span class="fmeta">' + esc(f.mime || '') + '</span></span>' +
+      '<span><a class="btn sm" href="https://drive.google.com/file/d/' + esc(f.id) + '/view" target="_blank" rel="noopener">Open</a> ' +
+      '<button class="btn sm danger" data-del="' + esc(f.id) + '" data-name="' + esc(f.name) + '">Delete</button></span></div>';
+  });
+  $('fileList').innerHTML = html;
+}
+
+function askDuplicate(name) {
+  return new Promise(resolve => {
+    $('dupText').textContent = '"' + name + '" is already in this folder. Do you want to replace it?';
+    $('dupModal').classList.add('show');
+    const done = v => {
+      $('dupModal').classList.remove('show');
+      $('dupReplace').onclick = null;
+      $('dupSkip').onclick = null;
+      resolve(v);
+    };
+    $('dupReplace').onclick = () => done('replace');
+    $('dupSkip').onclick = () => done('skip');
+  });
+}
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.onerror = () => reject(new Error('Could not read the file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+// Walks a dropped folder and collects every file with its path
+function walkEntry(entry, path, out) {
+  return new Promise(resolve => {
+    if (entry.isFile) {
+      entry.file(f => {
+        Object.defineProperty(f, 'webkitRelativePath', { value: path + f.name });
+        out.push(f);
+        resolve();
+      }, () => resolve());
+    } else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      const all = [];
+      const readAll = () => reader.readEntries(async ents => {
+        if (!ents.length) {
+          for (const c of all) await walkEntry(c, path + entry.name + '/', out);
+          return resolve();
+        }
+        all.push(...ents);
+        readAll();
+      }, () => resolve());
+      readAll();
+    } else {
+      resolve();
+    }
+  });
+}
+
+// Creates missing subfolders, then uploads each file into the right folder
+async function uploadTree(parentId, files) {
+  if (uploadBusy || !files.length) return;
+  const folderIds = { '': parentId };
+  const items = [];
+  setFStatus('Preparing upload...');
+  try {
+    for (const file of files) {
+      const path = file.webkitRelativePath || file.name;
+      const dirs = path.split('/').slice(0, -1);
+      let parent = parentId;
+      let key = '';
+      for (const d of dirs) {
+        key = key ? key + '/' + d : d;
+        if (!folderIds[key]) folderIds[key] = await runServer('ensureFolder', parent, d);
+        parent = folderIds[key];
+      }
+      items.push({ file: file, folderId: parent });
+    }
+  } catch (e) {
+    setFStatus('Upload failed: ' + e.message);
+    return;
+  }
+  await uploadList(items);
+}
+
+async function uploadList(items) {
+  uploadBusy = true;
+  const state = { done: 0, skipped: 0, failed: [] };
+  try {
+    for (let i = 0; i < items.length; i++) {
+      const f = items[i].file;
+      setFStatus('Uploading ' + (i + 1) + ' of ' + items.length + ': ' + f.name + '...');
+      try {
+        if (f.size > UPLOAD_LIMIT) throw new Error('larger than 20 MB');
+        const check = await runServer('uploadCheck', items[i].folderId, f.name);
+        let replaceId = '';
+        if (check.exists) {
+          const choice = await askDuplicate(f.name);
+          if (choice === 'skip') { state.skipped++; continue; }
+          replaceId = check.fileId;
+        }
+        const b64 = await readAsBase64(f);
+        await runServer('uploadFile', items[i].folderId, f.name, f.type || 'application/octet-stream', b64, replaceId);
+        state.done++;
+      } catch (e) {
+        state.failed.push(f.name + ' (' + e.message + ')');
+      }
+    }
+  } finally {
+    uploadBusy = false;
+    setFStatus('Uploaded ' + state.done + ', skipped ' + state.skipped +
+      (state.failed.length ? ', failed: ' + state.failed.join(', ') : ''));
+    loadFiles();
+  }
+}
+
+async function handleDrop(e) {
+  e.preventDefault();
+  $('dropZone') && $('dropZone').classList.remove('over');
+  const folderId = fStack[fStack.length - 1].id;
+  const out = [];
+  const dt = e.dataTransfer;
+  if (dt && dt.items && dt.items.length && dt.items[0].webkitGetAsEntry) {
+    const entries = Array.from(dt.items).map(i => i.webkitGetAsEntry()).filter(Boolean);
+    for (const en of entries) await walkEntry(en, '', out);
+  } else if (dt && dt.files) {
+    out.push(...Array.from(dt.files));
+  }
+  uploadTree(folderId, out);
+}
+
+async function deleteItemUi(id, name) {
+  if (!confirm('Delete "' + name + '"? It goes to Drive Trash and can be restored from there.')) return;
+  setFStatus('Deleting ' + name + '...');
+  try {
+    await runServer('deleteItem', id, name);
+    setFStatus('Deleted ' + name);
+  } catch (e) {
+    setFStatus('Delete failed: ' + e.message);
+  }
+  loadFiles();
+}
+
+// One place for every click on the page
+$('content').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.id === 'upFileBtn') return $('fileInput').click();
+  if (t.id === 'upFolderBtn') return $('folderInput').click();
+
+  const crumb = t.closest('[data-crumb]');
+  if (crumb) { fStack = fStack.slice(0, Number(crumb.dataset.crumb) + 1); return loadFiles(); }
+
+  const enter = t.closest('[data-enter]');
+  if (enter) { fStack.push({ id: enter.dataset.enter, name: enter.dataset.name }); return loadFiles(); }
+
+  const del = t.closest('[data-del]');
+  if (del) return deleteItemUi(del.dataset.del, del.dataset.name);
+
+  const b = t.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  try {
+    if (act === 'export') {
+      const csv = await runServer('adminExport');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'usage-log.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+    if (act === 'winOn') { await runServer('adminAction', 'setWinDownload', 'on'); return load('settings'); }
+    if (act === 'winOff') { await runServer('adminAction', 'setWinDownload', 'off'); return load('settings'); }
+    if (act === 'sendAlert') {
+      const body = $('alertBody').value.trim();
+      if (!body) return alert('Write a message first.');
+      const r = await runServer('adminSend', $('alertTitle').value.trim(), body);
+      return alert(r);
+    }
+    if (act === 'saveNotice') {
+      await runServer('adminSetNotice', $('noticeText').value);
+      return alert('Notice saved. Users see it when they open the gallery.');
+    }
+    if (act === 'saveVersion') {
+      await runServer('adminSetVersion', $('verText').value.trim());
+      return alert('Version saved.');
+    }
+    if (act === 'resetTerms') {
+      const n = await runServer('adminResetTerms', $('resetEmail').value.trim());
+      return alert('Removed ' + n + ' acceptance record(s). The person must accept the Terms again.');
+    }
+    const value = act === 'addStaff' ? $('newEmail').value.trim() : (b.dataset.v || '');
+    await runServer('adminAction', act, value);
+    load('staff');
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+// Drag and drop onto the Files tab
+$('content').addEventListener('dragover', e => {
+  if (!$('dropZone')) return;
+  e.preventDefault();
+  $('dropZone').classList.add('over');
+});
+$('content').addEventListener('dragleave', e => {
+  if ($('dropZone') && !e.relatedTarget) $('dropZone').classList.remove('over');
+});
+$('content').addEventListener('drop', handleDrop);
+
+$('fileInput').onchange = e => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  uploadTree(fStack[fStack.length - 1].id, files);
+};
+$('folderInput').onchange = e => {
+  const files = Array.from(e.target.files);
+  e.target.value = '';
+  uploadTree(fStack[fStack.length - 1].id, files);
+};
+
+// ============================================================
+// OTHER TABS
+// ============================================================
+
 async function load(section) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === section));
   const box = $('content');
+  if (section === 'files') return showFiles();
   box.innerHTML = '<div class="muted">Loading...</div>';
   try {
     if (section === 'staff') return renderStaff(await runServer('adminData', 'staff'));
@@ -174,50 +491,6 @@ async function load(section) {
   }
 }
 
-// One place for all button clicks on the page
-$('content').addEventListener('click', async e => {
-  const b = e.target.closest('[data-act]');
-  if (!b) return;
-  const act = b.dataset.act;
-  try {
-    if (act === 'export') {
-      const csv = await runServer('adminExport');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = 'usage-log.csv';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      return;
-    }
-    if (act === 'winOn') { await runServer('adminAction', 'setWinDownload', 'on'); return load('settings'); }
-    if (act === 'winOff') { await runServer('adminAction', 'setWinDownload', 'off'); return load('settings'); }
-    if (act === 'sendAlert') {
-      const body = $('alertBody').value.trim();
-      if (!body) return alert('Write a message first.');
-      const r = await runServer('adminSend', $('alertTitle').value.trim(), body);
-      return alert(r);
-    }
-    if (act === 'saveNotice') {
-      await runServer('adminSetNotice', $('noticeText').value);
-      return alert('Notice saved. Users see it when they open the gallery.');
-    }
-    if (act === 'saveVersion') {
-      await runServer('adminSetVersion', $('verText').value.trim());
-      return alert('Version saved.');
-    }
-    if (act === 'resetTerms') {
-      const n = await runServer('adminResetTerms', $('resetEmail').value.trim());
-      return alert('Removed ' + n + ' acceptance record(s). The person must accept the Terms again.');
-    }
-    const value = act === 'addStaff' ? $('newEmail').value.trim() : (b.dataset.v || '');
-    await runServer('adminAction', act, value);
-    load('staff');
-  } catch (err) {
-    alert(err.message);
-  }
-});
-
 $('tabs').addEventListener('click', e => {
   const t = e.target.closest('.tab');
   if (t) load(t.dataset.k);
@@ -232,15 +505,12 @@ firebase.auth().onAuthStateChanged(async user => {
   try {
     const r = await runServer('getRole');
     if (r.role === 'none') return denied();
+    userRole = r.role;
     $('gate').style.display = 'none';
     $('panel').style.display = 'block';
-    if (r.role === 'admin') {
-      $('tabs').innerHTML = TABS.map(([k, l]) => '<button class="tab" data-k="' + k + '">' + l + '</button>').join('');
-      load('activity');
-    } else {
-      $('tabs').innerHTML = '';
-      $('content').innerHTML = '<h3>Editor access</h3><p class="muted">Upload files and folders from the gallery using the Add files and Add folder buttons.</p>';
-    }
+    const tabs = r.role === 'admin' ? ADMIN_TABS : EDITOR_TABS;
+    $('tabs').innerHTML = tabs.map(([k, l]) => '<button class="tab" data-k="' + k + '">' + l + '</button>').join('');
+    load('files');
   } catch (e) {
     denied();
   }
