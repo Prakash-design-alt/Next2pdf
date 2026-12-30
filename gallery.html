@@ -8,12 +8,7 @@
 <meta name="theme-color" content="#2563eb">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Altema Files">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-/* Admin controls inside the gallery (only shown with ?admin=1) */
-.tile-menu { min-width: 170px; }
-.tile-menu-item.danger-item { color: #dc2626; }
-.tile-menu-item.danger-item:hover { background: #fff5f5; }
-  
+<link rel="apple-touch-icon" href="apple-touch-icon.png">  
 <style>
 :root {
   --bg: #f4f6fb;
@@ -764,7 +759,10 @@ svg { display: block; }
 .role-tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; color: #fff; }
 .role-tag.admin { background: #dc2626; }
 .role-tag.editor { background: #2563eb; }
-  
+/* Admin controls inside the gallery (only shown with ?admin=1) */
+.tile-menu { min-width: 170px; }
+.tile-menu-item.danger-item { color: #dc2626; }
+.tile-menu-item.danger-item:hover { background: #fff5f5; }  
   
 </style>
 </head>
@@ -1389,6 +1387,7 @@ $('logoutBtn').onclick = () => {
 
 async function start() {
   rootId = cacheGet('rootId');
+  runServer('getSettings').then(applyGallerySettings).catch(() => {});  
   runServer('getRole').then(r => {
     userRole = r.role;
     galleryRole = r.role;
@@ -1474,25 +1473,33 @@ const TERMS_SECTIONS = [
   { h: '11. Contact', p: 'For questions about these terms or access, contact the gallery administrator, Prakash Budhathoki.' }
 ];
 
+let activeTermsVersion = TERMS_VERSION;
 function termsKey(email) {
-  return 'terms:' + email + ':' + TERMS_VERSION;
+  return 'terms:' + email + ':' + activeTermsVersion;
 }
 
 function hasAcceptedTerms(email) {
   return localStorage.getItem(termsKey(email)) === 'yes';
 }
 
-function showTerms(email) {
-  $('termsVersion').textContent = TERMS_VERSION;
-  $('termsBody').innerHTML = TERMS_SECTIONS.map(s =>
-    '<h3>' + esc(s.h) + '</h3><p>' + esc(s.p) + '</p>'
-  ).join('');
+async function showTerms(email) {
+  let text = '';
+  try {
+    const r = await runServer('getTerms');
+    activeTermsVersion = r.version || TERMS_VERSION;
+    text = r.text || '';
+  } catch (e) {
+    activeTermsVersion = TERMS_VERSION;
+  }
+  $('termsVersion').textContent = activeTermsVersion;
+  $('termsBody').innerHTML = text
+    ? '<div style="white-space:pre-wrap">' + esc(text) + '</div>'
+    : TERMS_SECTIONS.map(s => '<h3>' + esc(s.h) + '</h3><p>' + esc(s.p) + '</p>').join('');
   $('termsCheck').checked = false;
   $('termsAccept').disabled = true;
   $('termsModal').classList.add('show');
   $('termsBody').scrollTop = 0;
 }
-
 $('termsCheck').addEventListener('change', e => {
   $('termsAccept').disabled = !e.target.checked;
 });
@@ -1506,7 +1513,7 @@ $('termsAccept').addEventListener('click', async () => {
 
   // Save the acceptance on the server first, so there is a record in the Terms Log
   try {
-    await runServer('recordTermsAcceptance', TERMS_VERSION);
+    await runServer('recordTermsAcceptance', activeTermsVersion);
   } catch (e) {
     alert('Could not save your acceptance: ' + e.message + '\nPlease try again.');
     $('termsAccept').disabled = !$('termsCheck').checked;
@@ -1865,7 +1872,7 @@ function render(res) {
   wrap.innerHTML = '';
 
   const isInstaller = f => f.mime === 'application/vnd.android.package-archive' || !!f.url;
-  const apks = res.files.filter(isInstaller);
+  const apks = ADMIN_MODE ? [] : res.files.filter(isInstaller);
   const files = res.files.filter(f => !isInstaller(f));
   viewableFiles = files.filter(isViewable);  
 
@@ -1890,7 +1897,7 @@ function render(res) {
   });
   
   // iPhone guide link, opens in a new window
-  if (apks.some(f => !f.url)) {
+  if (iphoneGuideOn && apks.some(f => !f.url)) {
     const guide = document.createElement('div');
     guide.className = 'apk-guide';
     guide.innerHTML = 'iPhone user? <a href="iphone-guide.html" target="_blank" rel="noopener">Open the iPhone install guide</a>';
@@ -3229,6 +3236,8 @@ function applyAdminMode() {
     $('adminTopBtn').style.display = 'none';
     $('logoutBtn').style.display = 'none';
     document.querySelectorAll('.direct-link').forEach(a => { a.style.display = 'none'; });
+    const t = document.querySelector('.ticker');
+    if (t) t.style.display = 'none';
   }
 }
 
@@ -3286,6 +3295,19 @@ document.addEventListener('drop', e => {
   if (canManage()) handleDrop(e);
 });
 
+// ============================================================
+// GALLERY SETTINGS (set by admin in the Settings tab)
+// ============================================================
+let iphoneGuideOn = true;
+function applyGallerySettings(s) {
+  if (!s) return;
+  if (!s.chat) $('chatBtn').style.display = 'none';
+  iphoneGuideOn = s.iphone !== false;
+  if (s.maintenance) {
+    const t = document.querySelector('.ticker-text');
+    if (t) t.textContent = s.maintenance;
+  }
+}
   
 // ============================================================
 // EVENTS
