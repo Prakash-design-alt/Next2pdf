@@ -1342,13 +1342,15 @@ async function start() {
   rootId = cacheGet('rootId');
   runServer('getRole').then(r => {
     if (r.role !== 'none') $('adminTopBtn').style.display = 'inline-flex';
-  }).catch(() => {});  
+  }).catch(() => {});
+
   const pendingToken = localStorage.getItem('fcmToken');
   if (pendingToken && localStorage.getItem('fcmSaved') !== '1') {
     runServer('saveFcmToken', pendingToken, DEVICE)
       .then(() => { localStorage.setItem('fcmSaved', '1'); hideAlertButtons(); })
       .catch(() => {});
   }
+
   expiryMap = cacheGet('expiryMap') || {};
   if (rootId) {
     stack = [{ id: rootId, name: 'Home' }];
@@ -1374,10 +1376,6 @@ async function start() {
     $('content').innerHTML = '';
     if (String(e.message).indexOf('Access denied') !== -1) {
       showDenied();
-      return;
-    }
-      $('loginErr').textContent = 'This Google account is not allowed. Sign in with an approved account.';
-      firebase.auth().signOut();
     } else {
       setStatus('Error: ' + e.message);
     }
