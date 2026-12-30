@@ -16,12 +16,12 @@ body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--b
 .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 16px; }
 .title { font-size:18px; font-weight:700; color:var(--red); }
 .who { font-size:13px; color:var(--muted); }
-.btn { display:inline-block; padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; }
+.btn { display:inline-block; padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; font-family:inherit; }
 .btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
 .btn.warn { background:#f59e0b; color:#111827; border-color:#f59e0b; }
 .btn.sm { padding:5px 10px; font-size:12px; }
 .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0; }
-.tab { padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:13px; cursor:pointer; }
+.tab { padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:13px; cursor:pointer; font-family:inherit; }
 .tab.on { background:var(--primary); color:#fff; border-color:var(--primary); }
 .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
 .denied { border-color:#fecaca; background:#fff5f5; color:var(--red); }
@@ -34,7 +34,8 @@ th { color:var(--muted); font-weight:600; }
 h3 { font-size:15px; margin:16px 0 8px; }
 .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px; flex-wrap:wrap; }
 .form { display:flex; gap:8px; flex-wrap:wrap; }
-.form input { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; }
+.form input, .box { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; }
+.box { width:100%; }
 </style>
 </head>
 <body>
@@ -66,10 +67,11 @@ const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g,
 
 const TABS = [
   ['activity', 'Activity'], ['devices', 'Devices'], ['terms', 'Terms accepted'],
-  ['failed', 'Failed access'], ['staff', 'Staff'], ['settings', 'Settings'], ['export', 'Export log']
+  ['failed', 'Failed access'], ['staff', 'Staff'], ['settings', 'Settings'],
+  ['notify', 'Send alert'], ['notice', 'Notice board'], ['version', 'App version'],
+  ['topfiles', 'Top files'], ['time', 'Time spent'], ['reset', 'Reset Terms'], ['export', 'Export log']
 ];
 
-// Same server calls as the gallery (uses the same sign-in, so no second login)
 async function runServer(fn, ...args) {
   const user = firebase.auth().currentUser;
   if (!user) throw new Error('Please sign in on the gallery first');
@@ -98,24 +100,6 @@ function renderTable(d) {
     '</tbody></table></div>';
 }
 
-async function load(section) {
-  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === section));
-  const box = $('content');
-  box.innerHTML = '<div class="muted">Loading...</div>';
-  try {
-    if (section === 'staff') return renderStaff(await runServer('adminData', 'staff'));
-    if (section === 'settings') return renderSettings(await runServer('adminData', 'settings'));
-    if (section === 'export') {
-      box.innerHTML = '<h3>Usage log</h3><p class="muted">Downloads the latest 5000 entries as a CSV file.</p>' +
-        '<button class="btn primary" data-act="export">Download CSV</button>';
-      return;
-    }
-    box.innerHTML = renderTable(await runServer('adminData', section));
-  } catch (e) {
-    box.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
-  }
-}
-
 function renderStaff(d) {
   const extra = d.extra.map(e => '<div class="row"><span>' + esc(e) + '</span><span>' +
     '<button class="btn sm" data-act="removeStaff" data-v="' + esc(e) + '">Remove</button> ' +
@@ -141,15 +125,53 @@ function renderSettings(d) {
     '<button class="btn warn" data-act="winOff">Turn off</button>';
 }
 
-async function exportCsv() {
-  const csv = await runServer('adminExport');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'usage-log.csv';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+async function load(section) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === section));
+  const box = $('content');
+  box.innerHTML = '<div class="muted">Loading...</div>';
+  try {
+    if (section === 'staff') return renderStaff(await runServer('adminData', 'staff'));
+    if (section === 'settings') return renderSettings(await runServer('adminData', 'settings'));
+    if (section === 'export') {
+      box.innerHTML = '<h3>Usage log</h3><p class="muted">Downloads the latest 5000 entries as a CSV file.</p>' +
+        '<button class="btn primary" data-act="export">Download CSV</button>';
+      return;
+    }
+    if (section === 'notify') {
+      box.innerHTML = '<h3>Send a notification</h3>' +
+        '<p class="muted">Goes to everyone who turned on alerts.</p>' +
+        '<div class="form"><input id="alertTitle" value="Altema Files" placeholder="Title"></div>' +
+        '<div class="form" style="margin-top:8px"><input id="alertBody" placeholder="Message"></div>' +
+        '<p><button class="btn primary" data-act="sendAlert">Send</button></p>';
+      return;
+    }
+    if (section === 'notice') {
+      const r = await runServer('getNotice');
+      box.innerHTML = '<h3>Notice board (scrolling message at the top)</h3>' +
+        '<textarea id="noticeText" class="box" rows="3">' + esc(r.text) + '</textarea>' +
+        '<p><button class="btn primary" data-act="saveNotice">Save notice</button></p>';
+      return;
+    }
+    if (section === 'version') {
+      const d = await runServer('adminData', 'version');
+      box.innerHTML = '<h3>App version</h3>' +
+        '<p>Current: <b>' + esc(d.version || 'not set') + '</b></p>' +
+        '<div class="form"><input id="verText" value="' + esc(d.version) + '" placeholder="e.g. 1.0.2"></div>' +
+        '<p><button class="btn primary" data-act="saveVersion">Save version</button></p>' +
+        '<p class="muted">When this differs from the version inside the gallery, users see a restart message.</p>';
+      return;
+    }
+    if (section === 'reset') {
+      box.innerHTML = '<h3>Reset Terms acceptance</h3>' +
+        '<p class="muted">The person will be asked to read and accept the Terms again.</p>' +
+        '<div class="form"><input id="resetEmail" placeholder="name@example.com"></div>' +
+        '<p><button class="btn warn" data-act="resetTerms">Reset</button></p>';
+      return;
+    }
+    box.innerHTML = renderTable(await runServer('adminData', section));
+  } catch (e) {
+    box.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+  }
 }
 
 // One place for all button clicks on the page
@@ -158,15 +180,47 @@ $('content').addEventListener('click', async e => {
   if (!b) return;
   const act = b.dataset.act;
   try {
-    if (act === 'export') return exportCsv();
+    if (act === 'export') {
+      const csv = await runServer('adminExport');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'usage-log.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
     if (act === 'winOn') { await runServer('adminAction', 'setWinDownload', 'on'); return load('settings'); }
     if (act === 'winOff') { await runServer('adminAction', 'setWinDownload', 'off'); return load('settings'); }
+    if (act === 'sendAlert') {
+      const body = $('alertBody').value.trim();
+      if (!body) return alert('Write a message first.');
+      const r = await runServer('adminSend', $('alertTitle').value.trim(), body);
+      return alert(r);
+    }
+    if (act === 'saveNotice') {
+      await runServer('adminSetNotice', $('noticeText').value);
+      return alert('Notice saved. Users see it when they open the gallery.');
+    }
+    if (act === 'saveVersion') {
+      await runServer('adminSetVersion', $('verText').value.trim());
+      return alert('Version saved.');
+    }
+    if (act === 'resetTerms') {
+      const n = await runServer('adminResetTerms', $('resetEmail').value.trim());
+      return alert('Removed ' + n + ' acceptance record(s). The person must accept the Terms again.');
+    }
     const value = act === 'addStaff' ? $('newEmail').value.trim() : (b.dataset.v || '');
     await runServer('adminAction', act, value);
     load('staff');
   } catch (err) {
     alert(err.message);
   }
+});
+
+$('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab');
+  if (t) load(t.dataset.k);
 });
 
 firebase.auth().onAuthStateChanged(async user => {
@@ -182,11 +236,10 @@ firebase.auth().onAuthStateChanged(async user => {
     $('panel').style.display = 'block';
     if (r.role === 'admin') {
       $('tabs').innerHTML = TABS.map(([k, l]) => '<button class="tab" data-k="' + k + '">' + l + '</button>').join('');
-      $('tabs').onclick = e => { const t = e.target.closest('.tab'); if (t) load(t.dataset.k); };
       load('activity');
     } else {
       $('tabs').innerHTML = '';
-      $('content').innerHTML = '<h3>Editor access</h3><p class="muted">File uploads will appear here in the next update.</p>';
+      $('content').innerHTML = '<h3>Editor access</h3><p class="muted">Upload files and folders from the gallery using the Add files and Add folder buttons.</p>';
     }
   } catch (e) {
     denied();
