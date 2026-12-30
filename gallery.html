@@ -732,6 +732,10 @@ svg { display: block; }
   .viewer-tools .btn { padding: 8px 10px; font-size: 13px; }
   .viewer-tools .btn svg { display: none; }
 }  
+.apk-dl {
+  border: none; background: #16a34a; color: #fff; text-decoration: none;
+  padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+}
   
 </style>
 </head>
@@ -1785,16 +1789,26 @@ function render(res) {
   const wrap = $('content');
   wrap.innerHTML = '';
 
-  const apks = res.files.filter(f => f.mime === 'application/vnd.android.package-archive');
-  const files = res.files.filter(f => f.mime !== 'application/vnd.android.package-archive');
+  const isInstaller = f => f.mime === 'application/vnd.android.package-archive' || !!f.url;
+  const apks = res.files.filter(isInstaller);
+  const files = res.files.filter(f => !isInstaller(f));
   viewableFiles = files.filter(isViewable);  
 
   // Android app download: one slim line above the folders
   apks.forEach(f => {
     const bar = document.createElement('div');
     bar.className = 'apk-bar';
-    bar.innerHTML = '<span>Android app: ' + esc(f.name) + '</span>';
-    if (!IS_IOS) {
+    const isWin = !!f.url;
+    bar.innerHTML = '<span>' + (isWin ? 'Windows app: ' : 'Android app: ') + esc(f.name) + '</span>';
+    if (isWin) {
+      const a = document.createElement('a');
+      a.className = 'apk-dl';
+      a.href = f.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = 'Download';
+      bar.appendChild(a);
+    } else if (!IS_IOS) {
       const btn = document.createElement('button');
       btn.textContent = 'Download';
       btn.onclick = () => downloadFile(f);
@@ -1802,9 +1816,9 @@ function render(res) {
     }
     wrap.appendChild(bar);
   });
-
+  
   // iPhone guide link, opens in a new window
-  if (apks.length) {
+  if (apks.some(f => !f.url)) {
     const guide = document.createElement('div');
     guide.className = 'apk-guide';
     guide.innerHTML = 'iPhone user? <a href="iphone-guide.html" target="_blank" rel="noopener">Open the iPhone install guide</a>';
