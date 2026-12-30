@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin - Altema Files</title>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <style>
 :root { --bg:#f4f6fb; --surface:#fff; --border:#e5e9f2; --text:#1e293b; --muted:#64748b; --primary:#2563eb; --red:#dc2626; }
 * { box-sizing: border-box; }
@@ -84,6 +82,7 @@ h3 { font-size:15px; margin:16px 0 8px; }
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbz3aKtS-j9NusJxNbyQkwXTybXluoqghw4uXTq1wp3mb3UcIEiKqw1g3IBSMvnL816KwQ/exec';
 firebase.initializeApp({
@@ -105,7 +104,6 @@ const ADMIN_TABS = [
 const EDITOR_TABS = [['files', 'Files']];
 
 let userRole = 'none';
-let fRoot = null;
 let fStack = [];
 let uploadBusy = false;
 const UPLOAD_LIMIT = 20 * 1024 * 1024;
@@ -125,23 +123,19 @@ async function runServer(fn, ...args) {
       signal: ctrl.signal
     });
   } catch (e) {
-    if (e.name === 'AbortError') {
-      throw new Error('The server did not answer in 30 seconds. Check that the Apps Script deployment is set to "Anyone" and the new version is deployed.');
-    }
+    if (e.name === 'AbortError') throw new Error('The server did not answer in 30 seconds. Check the Apps Script deployment is set to "Anyone" and the new version is deployed.');
     throw e;
   } finally {
     clearTimeout(timer);
   }
-  const text = await resp.text();
   let data;
-  try {
-    data = JSON.parse(text);
-  } catch (e) {
-    throw new Error('The server reply was not valid. Check that the deployment is set to "Anyone".');
+  try { data = JSON.parse(await resp.text()); } catch (e) {
+    throw new Error('The server reply was not valid. Check the deployment is set to "Anyone".');
   }
   if (!data.ok) throw new Error(data.error || 'Request failed');
   return data.result;
 }
+
 function denied() {
   $('panel').style.display = 'none';
   $('gate').style.display = 'block';
@@ -182,7 +176,7 @@ function renderSettings(d) {
 }
 
 // ============================================================
-// FILES TAB: browse Drive, upload files and folders, delete
+// FILES TAB
 // ============================================================
 
 function setFStatus(t) { const el = $('fStatus'); if (el) el.textContent = t; }
@@ -194,11 +188,11 @@ async function showFiles() {
     '<button class="btn" id="upFolderBtn">+ Upload folder</button></div></div>' +
     '<div id="fStatus" class="fstatus"></div>' +
     '<div id="dropZone" class="drop">Drag files or folders here to upload into this folder</div>' +
-    '<div id="fileList"></div>';
+    '<div id="fileList"><div class="muted">Loading...</div></div>';
   try {
-    if (!fRoot) {
-      fRoot = await runServer('getRootId');
-      fStack = [{ id: fRoot, name: 'Home' }];
+    if (!fStack.length) {
+      const root = await runServer('getRootId');
+      fStack = [{ id: root, name: 'Home' }];
     }
     await loadFiles();
   } catch (e) {
@@ -207,10 +201,9 @@ async function showFiles() {
 }
 
 async function loadFiles() {
-  const cur = fStack[fStack.length - 1];
   renderCrumbs();
   $('fileList').innerHTML = '<div class="muted">Loading...</div>';
-  const res = await runServer('refreshFolder', cur.id);
+  const res = await runServer('refreshFolder', fStack[fStack.length - 1].id);
   renderList(res);
 }
 
@@ -265,7 +258,6 @@ function readAsBase64(file) {
   });
 }
 
-// Walks a dropped folder and collects every file with its path
 function walkEntry(entry, path, out) {
   return new Promise(resolve => {
     if (entry.isFile) {
@@ -292,7 +284,6 @@ function walkEntry(entry, path, out) {
   });
 }
 
-// Creates missing subfolders, then uploads each file into the right folder
 async function uploadTree(parentId, files) {
   if (uploadBusy || !files.length) return;
   const folderIds = { '': parentId };
@@ -351,7 +342,7 @@ async function uploadList(items) {
 
 async function handleDrop(e) {
   e.preventDefault();
-  $('dropZone') && $('dropZone').classList.remove('over');
+  if ($('dropZone')) $('dropZone').classList.remove('over');
   const folderId = fStack[fStack.length - 1].id;
   const out = [];
   const dt = e.dataTransfer;
@@ -376,7 +367,7 @@ async function deleteItemUi(id, name) {
   loadFiles();
 }
 
-// One place for every click on the page
+// One place for every click on the content area
 $('content').addEventListener('click', async e => {
   const t = e.target;
   if (t.id === 'upFileBtn') return $('fileInput').click();
@@ -415,7 +406,7 @@ $('content').addEventListener('click', async e => {
     }
     if (act === 'saveNotice') {
       await runServer('adminSetNotice', $('noticeText').value);
-      return alert('Notice saved. Users see it when they open the gallery.');
+      return alert('Notice saved.');
     }
     if (act === 'saveVersion') {
       await runServer('adminSetVersion', $('verText').value.trim());
@@ -423,7 +414,7 @@ $('content').addEventListener('click', async e => {
     }
     if (act === 'resetTerms') {
       const n = await runServer('adminResetTerms', $('resetEmail').value.trim());
-      return alert('Removed ' + n + ' acceptance record(s). The person must accept the Terms again.');
+      return alert('Removed ' + n + ' acceptance record(s).');
     }
     const value = act === 'addStaff' ? $('newEmail').value.trim() : (b.dataset.v || '');
     await runServer('adminAction', act, value);
@@ -433,7 +424,6 @@ $('content').addEventListener('click', async e => {
   }
 });
 
-// Drag and drop onto the Files tab
 $('content').addEventListener('dragover', e => {
   if (!$('dropZone')) return;
   e.preventDefault();
@@ -492,8 +482,7 @@ async function load(section) {
       box.innerHTML = '<h3>App version</h3>' +
         '<p>Current: <b>' + esc(d.version || 'not set') + '</b></p>' +
         '<div class="form"><input id="verText" value="' + esc(d.version) + '" placeholder="e.g. 1.0.2"></div>' +
-        '<p><button class="btn primary" data-act="saveVersion">Save version</button></p>' +
-        '<p class="muted">When this differs from the version inside the gallery, users see a restart message.</p>';
+        '<p><button class="btn primary" data-act="saveVersion">Save version</button></p>';
       return;
     }
     if (section === 'reset') {
@@ -514,7 +503,10 @@ $('tabs').addEventListener('click', e => {
   if (t) load(t.dataset.k);
 });
 
-// If this browser is not signed in, say so after 8 seconds instead of waiting forever
+// ============================================================
+// SIGN-IN CHECK (shows a clear message instead of waiting forever)
+// ============================================================
+
 setTimeout(() => {
   if (!firebase.auth().currentUser) {
     $('gate').innerHTML = 'This browser is not signed in. Open the gallery, sign in, then tap Admin / Editor again.<br><br><a class="btn" href="gallery.html">Open gallery</a>';
