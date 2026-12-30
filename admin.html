@@ -9,22 +9,22 @@
 * { box-sizing: border-box; }
 body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; position:relative; }
 .bg-word { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden; }
-.bg-word span { font-size:min(13vw,150px); font-weight:300; color:rgba(15,23,42,.05); white-space:nowrap; letter-spacing:.04em; }
-.wrap { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:16px; }
-.wrap.wide { max-width:none; padding:10px; }
+.bg-word span { font-size:min(10vw,140px); font-weight:300; color:rgba(15,23,42,.05); white-space:nowrap; letter-spacing:.04em; }
+.wrap { position:relative; z-index:1; width:100%; padding:12px 16px; }
 .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 16px; }
-.title { font-size:18px; font-weight:700; color:var(--red); }
+.title { font-size:20px; font-weight:800; color:var(--red); letter-spacing:.03em; }
 .who { font-size:13px; color:var(--muted); }
-.btn { display:inline-block; padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; font-family:inherit; }
+.btn { display:inline-block; padding:10px 14px; border-radius:10px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; font-family:inherit; }
 .btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
 .btn.warn { background:#f59e0b; color:#111827; border-color:#f59e0b; }
-.btn.sm { padding:5px 10px; font-size:12px; }
-.tabs { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0; }
-.tab { padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:13px; cursor:pointer; font-family:inherit; }
+.btn.danger { background:#fff5f5; color:var(--red); border-color:#fecaca; }
+.btn.sm { padding:6px 10px; font-size:12px; }
+.tabs { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:8px; margin:12px 0; }
+.tab { padding:12px 10px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:14px; text-align:center; cursor:pointer; font-family:inherit; }
 .tab.on { background:var(--primary); color:#fff; border-color:var(--primary); }
-.card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; width:100%; }
 .frame-card { padding:0; background:none; border:none; }
-.gframe { width:100%; height:calc(100vh - 190px); min-height:520px; border:1px solid var(--border); border-radius:14px; background:var(--bg); }
+.gframe { width:100%; height:calc(100vh - 210px); min-height:520px; border:1px solid var(--border); border-radius:14px; background:var(--bg); }
 .denied { border-color:#fecaca; background:#fff5f5; color:var(--red); }
 .muted { color:var(--muted); font-size:13px; }
 .err { color:var(--red); font-size:14px; }
@@ -33,18 +33,19 @@ table { width:100%; border-collapse:collapse; font-size:13px; }
 th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
 th { color:var(--muted); font-weight:600; }
 h3 { font-size:15px; margin:16px 0 8px; }
-.row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px; flex-wrap:wrap; }
+.row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border); font-size:14px; flex-wrap:wrap; }
 .form { display:flex; gap:8px; flex-wrap:wrap; }
-.form input, .box { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; }
+.form input, .box { flex:1; min-width:200px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; }
 .box { width:100%; }
+.box-view { white-space:pre-wrap; border:1px solid var(--border); border-radius:10px; padding:12px; margin:8px 0; max-height:340px; overflow:auto; font-size:13px; background:#fff; }
 </style>
 </head>
 <body>
-<div class="bg-word"><span>Admin &amp; Editor</span></div>
-<div class="wrap" id="wrap">
+<div class="bg-word"><span>ADMIN &amp; EDITORS</span></div>
+<div class="wrap">
   <div class="top">
     <a class="btn" href="gallery.html">&larr; Open gallery</a>
-    <div class="title">Admin &amp; Editor</div>
+    <div class="title">ADMIN &amp; EDITORS</div>
     <span id="who" class="who"></span>
   </div>
   <div id="gate" class="card" style="margin-top:14px">Checking access...</div>
@@ -71,10 +72,28 @@ const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g,
 const ADMIN_TABS = [
   ['files', 'Files'], ['activity', 'Activity'], ['devices', 'Devices'], ['terms', 'Terms accepted'],
   ['failed', 'Failed access'], ['staff', 'Staff'], ['settings', 'Settings'],
-  ['notify', 'Send alert'], ['notice', 'Notice board'], ['version', 'App version'],
-  ['topfiles', 'Top files'], ['time', 'Time spent'], ['reset', 'Reset Terms'], ['export', 'Export log']
+  ['notify', 'Send alert'], ['version', 'App version'], ['topfiles', 'Top files'],
+  ['time', 'Time spent'], ['reset', 'Reset Terms'], ['export', 'Export log']
 ];
 const EDITOR_TABS = [['files', 'Files']];
+
+// Built-in terms (the same text the gallery shows until new terms are published)
+const BUILTIN_TERMS = [
+  ['1. Purpose', 'Altema Files is a private gallery for Altema Equipment and Transport Division staff. It gives access to vehicle documents, folders, plate and chassis information, expiry dates, a team chat and an AI assistant.'],
+  ['2. Authorised users', 'Access is limited to the Google accounts approved by Altema Equipment & Transport Division. Do not share your sign-in, and do not let anyone else use your account or your browser session.'],
+  ['3. Confidential information', 'Vehicle documents, plate and chassis numbers, licence and card details, and expiry records are company confidential. Do not copy, forward, publish or share them outside Altema, except as your job requires.'],
+  ['4. Personal data', 'Some documents include personal information about drivers, owners or staff. Use it only for your work, keep it secure, and do not store it in personal files or messages.'],
+  ['5. Printing and downloading', 'Print or download only what you need for your work. Delete downloaded copies when they are no longer required, and do not leave printed documents where others can see them.'],
+  ['6. Group chat', 'Keep messages work-related and respectful. Do not send offensive, personal or confidential material that does not belong in a work chat. Shared files are subject to the same rules as documents.'],
+  ['7. AI assistant', 'The AI assistant gives answers based on the company data and guide it is given. It can make mistakes. Always check important dates, numbers and decisions against the original document before acting on them.'],
+  ['8. Records and monitoring', 'Gallery activity, searches, downloads, chat messages and AI questions are recorded to keep the system secure and to support audit and management reporting.'],
+  ['9. Accuracy', 'Information comes from the company records. Altema Equipment & Transport Division does not guarantee that every document is complete or up to date. Report errors to the administrator so they can be corrected.'],
+  ['10. Changes and suspension', 'Altema Equipment & Transport Division may change these terms, add or remove features, or suspend any account at any time. You will be asked to accept updated terms when they change.'],
+  ['11. Contact', 'For questions about these terms or access, contact the gallery administrator, Prakash Budhathoki.']
+];
+function builtinTermsText() {
+  return BUILTIN_TERMS.map(([h, p]) => h + '\n' + p).join('\n\n');
+}
 
 async function runServer(fn, ...args) {
   const user = firebase.auth().currentUser;
@@ -118,7 +137,15 @@ function renderTable(d) {
     '</tbody></table></div>';
 }
 
-function renderStaff(d) {
+// ---------- Files: the full gallery, with admin options turned on ----------
+function showFiles() {
+  $('content').className = 'card frame-card';
+  $('content').innerHTML = '<iframe class="gframe" src="gallery.html?admin=1" title="Files"></iframe>';
+}
+
+// ---------- Staff: add, remove, block, unblock ----------
+async function renderStaff() {
+  const d = await runServer('adminData', 'staff');
   const extra = d.extra.map(e => '<div class="row"><span>' + esc(e) + '</span><span>' +
     '<button class="btn sm" data-act="removeStaff" data-v="' + esc(e) + '">Remove</button> ' +
     '<button class="btn sm warn" data-act="block" data-v="' + esc(e) + '">Block</button></span></div>').join('')
@@ -129,6 +156,8 @@ function renderStaff(d) {
   $('content').innerHTML =
     '<h3>Add approved staff</h3>' +
     '<div class="form"><input id="newEmail" placeholder="name@example.com"><button class="btn primary" data-act="addStaff">Add</button></div>' +
+    '<h3>Block someone</h3>' +
+    '<div class="form"><input id="blockEmail" placeholder="name@example.com"><button class="btn warn" data-act="blockNew">Block</button></div>' +
     '<h3>Added staff</h3>' + extra +
     '<h3>Blocked</h3>' + blocked +
     '<h3>Built-in approved list</h3><div class="muted">' + esc(d.base.join(', ')) + '</div>' +
@@ -136,30 +165,76 @@ function renderStaff(d) {
     '<h3>Editors</h3><div class="muted">' + esc(d.editors.join(', ')) + '</div>';
 }
 
-function renderSettings(d) {
-  $('content').innerHTML = '<h3>Windows app download</h3>' +
-    '<p>Currently: <b>' + esc(d.winDownload) + '</b></p>' +
-    '<button class="btn primary" data-act="winOn">Turn on</button> ' +
-    '<button class="btn warn" data-act="winOff">Turn off</button>';
+// ---------- Settings: on/off options and a message for everyone ----------
+async function renderSettings() {
+  const d = await runServer('getSettings');
+  const row = (label, key, on) => '<div class="row"><span>' + label + ': <b>' + (on ? 'On' : 'Off') + '</b></span>' +
+    '<span><button class="btn sm primary" data-act="setting" data-key="' + key + '" data-val="on">On</button> ' +
+    '<button class="btn sm warn" data-act="setting" data-key="' + key + '" data-val="off">Off</button></span></div>';
+  $('content').innerHTML = '<h3>Downloads and features</h3>' +
+    row('Windows app download', 'win', d.win) +
+    row('Android app download', 'android', d.android) +
+    row('iPhone install guide link', 'iphone', d.iphone) +
+    row('Group Chat button', 'chat', d.chat) +
+    '<h3>Message shown to all users (top of the gallery)</h3>' +
+    '<div class="form"><input id="maintText" value="' + esc(d.maintenance) + '" placeholder="Leave empty to show nothing"></div>' +
+    '<p><button class="btn primary" data-act="saveMaint">Save message</button> ' +
+    '<button class="btn" data-act="clearMaint">Clear</button></p>';
 }
 
-// Files tab: the full gallery page (same look, same speed), with admin options turned on
-function showFiles() {
-  $('wrap').classList.add('wide');
-  $('content').className = 'frame-card';
-  $('content').innerHTML = '<iframe class="gframe" src="gallery.html?admin=1" title="Files"></iframe>';
+// ---------- App version: what the gallery code says and what users see ----------
+async function galleryVersion() {
+  try {
+    const t = await (await fetch('gallery.html?v=' + Date.now(), { cache: 'no-store' })).text();
+    const m = t.match(/const APP_VERSION = '([^']+)'/);
+    return m ? m[1] : 'unknown';
+  } catch (e) {
+    return 'unknown';
+  }
+}
+
+async function renderVersion() {
+  const [server, code] = await Promise.all([runServer('adminData', 'version'), galleryVersion()]);
+  $('content').innerHTML = '<h3>App version</h3>' +
+    '<p>Version inside the gallery (current code): <b>' + esc(code) + '</b></p>' +
+    '<p>Version set for users (server): <b>' + esc(server.version || 'not set') + '</b></p>' +
+    '<div class="form"><input id="verText" value="' + esc(server.version) + '" placeholder="e.g. 1.0.2"></div>' +
+    '<p><button class="btn primary" data-act="saveVersion">Save version</button></p>' +
+    '<p class="muted">When this is different from the version inside the gallery, users see a restart message. After an update, set both to the same number.</p>';
+}
+
+// ---------- Reset Terms: view current terms, publish new terms, reset one person ----------
+async function renderReset() {
+  const t = await runServer('getTerms');
+  const text = t.text || builtinTermsText();
+  const source = t.text ? 'Published by admin' : 'Built-in (from the gallery code)';
+  $('content').innerHTML =
+    '<h3>Current terms</h3>' +
+    '<p>Version: <b>' + esc(t.version || '1.0') + '</b> &middot; ' + esc(source) + '</p>' +
+    '<p><button class="btn" data-act="viewTerms">View</button></p>' +
+    '<div id="termsView" class="box-view" style="display:none">' + esc(text) + '</div>' +
+    '<h3>Add new terms</h3>' +
+    '<p class="muted">Publishing new terms makes everyone accept them again the next time they open the gallery.</p>' +
+    '<div class="form"><input id="newTermsVer" placeholder="New version, for example 1.1"></div>' +
+    '<textarea id="newTermsText" class="box" rows="10" style="margin-top:8px">' + esc(text) + '</textarea>' +
+    '<p><button class="btn primary" data-act="publishTerms">Publish new terms</button></p>' +
+    '<h3>Reset one person</h3>' +
+    '<p class="muted">That person will be asked to accept the current terms again.</p>' +
+    '<div class="form"><input id="resetEmail" placeholder="name@example.com"></div>' +
+    '<p><button class="btn warn" data-act="resetTerms">Reset</button></p>';
 }
 
 async function load(section) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === section));
   if (section === 'files') return showFiles();
-  $('wrap').classList.remove('wide');
-  $('content').className = 'card';
   const box = $('content');
+  box.className = 'card';
   box.innerHTML = '<div class="muted">Loading...</div>';
   try {
-    if (section === 'staff') return renderStaff(await runServer('adminData', 'staff'));
-    if (section === 'settings') return renderSettings(await runServer('adminData', 'settings'));
+    if (section === 'staff') return renderStaff();
+    if (section === 'settings') return renderSettings();
+    if (section === 'version') return renderVersion();
+    if (section === 'reset') return renderReset();
     if (section === 'export') {
       box.innerHTML = '<h3>Usage log</h3><p class="muted">Downloads the latest 5000 entries as a CSV file.</p>' +
         '<button class="btn primary" data-act="export">Download CSV</button>';
@@ -173,34 +248,13 @@ async function load(section) {
         '<p><button class="btn primary" data-act="sendAlert">Send</button></p>';
       return;
     }
-    if (section === 'notice') {
-      const r = await runServer('getNotice');
-      box.innerHTML = '<h3>Notice board (scrolling message at the top)</h3>' +
-        '<textarea id="noticeText" class="box" rows="3">' + esc(r.text) + '</textarea>' +
-        '<p><button class="btn primary" data-act="saveNotice">Save notice</button></p>';
-      return;
-    }
-    if (section === 'version') {
-      const d = await runServer('adminData', 'version');
-      box.innerHTML = '<h3>App version</h3>' +
-        '<p>Current: <b>' + esc(d.version || 'not set') + '</b></p>' +
-        '<div class="form"><input id="verText" value="' + esc(d.version) + '" placeholder="e.g. 1.0.2"></div>' +
-        '<p><button class="btn primary" data-act="saveVersion">Save version</button></p>';
-      return;
-    }
-    if (section === 'reset') {
-      box.innerHTML = '<h3>Reset Terms acceptance</h3>' +
-        '<p class="muted">The person will be asked to read and accept the Terms again.</p>' +
-        '<div class="form"><input id="resetEmail" placeholder="name@example.com"></div>' +
-        '<p><button class="btn warn" data-act="resetTerms">Reset</button></p>';
-      return;
-    }
     box.innerHTML = renderTable(await runServer('adminData', section));
   } catch (e) {
     box.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
   }
 }
 
+// One place for every button click on the page
 $('content').addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
@@ -216,29 +270,48 @@ $('content').addEventListener('click', async e => {
       a.remove();
       return;
     }
-    if (act === 'winOn') { await runServer('adminAction', 'setWinDownload', 'on'); return load('settings'); }
-    if (act === 'winOff') { await runServer('adminAction', 'setWinDownload', 'off'); return load('settings'); }
+    if (act === 'setting') {
+      await runServer('adminSetSetting', b.dataset.key, b.dataset.val);
+      return renderSettings();
+    }
+    if (act === 'saveMaint') {
+      await runServer('adminSetSetting', 'maint', $('maintText').value);
+      return alert('Message saved. Users see it at the top of the gallery.');
+    }
+    if (act === 'clearMaint') {
+      await runServer('adminSetSetting', 'maint', '');
+      return renderSettings();
+    }
     if (act === 'sendAlert') {
       const body = $('alertBody').value.trim();
       if (!body) return alert('Write a message first.');
       const r = await runServer('adminSend', $('alertTitle').value.trim(), body);
       return alert(r);
     }
-    if (act === 'saveNotice') {
-      await runServer('adminSetNotice', $('noticeText').value);
-      return alert('Notice saved.');
-    }
     if (act === 'saveVersion') {
       await runServer('adminSetVersion', $('verText').value.trim());
-      return alert('Version saved.');
+      return renderVersion();
+    }
+    if (act === 'viewTerms') {
+      const v = $('termsView');
+      v.style.display = v.style.display === 'none' ? 'block' : 'none';
+      return;
+    }
+    if (act === 'publishTerms') {
+      await runServer('adminSaveTerms', $('newTermsVer').value.trim(), $('newTermsText').value);
+      alert('New terms published. Everyone must accept them again.');
+      return renderReset();
     }
     if (act === 'resetTerms') {
       const n = await runServer('adminResetTerms', $('resetEmail').value.trim());
       return alert('Removed ' + n + ' acceptance record(s).');
     }
-    const value = act === 'addStaff' ? $('newEmail').value.trim() : (b.dataset.v || '');
-    await runServer('adminAction', act, value);
-    load('staff');
+    const value = act === 'addStaff' ? $('newEmail').value.trim()
+      : act === 'blockNew' ? $('blockEmail').value.trim()
+      : (b.dataset.v || '');
+    const action = act === 'blockNew' ? 'block' : act;
+    await runServer('adminAction', action, value);
+    renderStaff();
   } catch (err) {
     alert(err.message);
   }
