@@ -9,7 +9,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Altema Files">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-
+/* Admin controls inside the gallery (only shown with ?admin=1) */
+.tile-menu { min-width: 170px; }
+.tile-menu-item.danger-item { color: #dc2626; }
+.tile-menu-item.danger-item:hover { background: #fff5f5; }
+  
 <style>
 :root {
   --bg: #f4f6fb;
@@ -1387,8 +1391,10 @@ async function start() {
   rootId = cacheGet('rootId');
   runServer('getRole').then(r => {
     userRole = r.role;
-    setUploadVisible();
-    if (r.role !== 'none') $('adminTopBtn').style.display = 'inline-flex';
+    galleryRole = r.role;
+    if (r.role !== 'none' && !ADMIN_MODE) $('adminTopBtn').style.display = 'inline-flex';
+    applyAdminMode();
+    if (canManage() && stack.length) loadCurrent();
   }).catch(() => {});
   runServer('getNotice').then(r => {
     const t = document.querySelector('.ticker-text');
@@ -1922,13 +1928,14 @@ function folderTile(f) {
   const el = document.createElement('div');
   el.className = 'tile';
   el.dataset.folder = f.name;
+  const adminItem = canManage() ? '<button class="tile-menu-item danger-item">Delete folder</button>' : '';
   el.innerHTML =
     '<div class="tile-top"><div class="badge folder">' + ICONS.folder + '</div></div>' +
     '<div class="tile-name">' + esc(f.name) + '<span class="tile-plate"></span></div>' +
     '<div class="tile-meta">Folder</div>' +
     '<div class="tile-menu-wrap">' +
       '<button class="tile-menu-btn" title="Options">⋮</button>' +
-      '<div class="tile-menu"><button class="tile-menu-item">Check expiry</button></div>' +
+      '<div class="tile-menu"><button class="tile-menu-item">Check expiry</button>' + adminItem + '</div>' +
     '</div>';
 
   el.onclick = () => goInto({ id: f.id, name: f.name });
@@ -1939,10 +1946,9 @@ function folderTile(f) {
   const btn = el.querySelector('.tile-menu-btn');
   btn.onclick = e => toggleTileMenu(btn, e);
 
-  el.querySelector('.tile-menu-item').onclick = e => {
-    e.stopPropagation();
-    openExpirySheet(f.name);
-  };
+  const items = el.querySelectorAll('.tile-menu-item');
+  items[0].onclick = e => { e.stopPropagation(); openExpirySheet(f.name); };
+  if (items[1]) items[1].onclick = e => { e.stopPropagation(); closeTileMenus(); adminDelete(f.id, f.name); };
 
   return el;
 }
@@ -1959,10 +1965,27 @@ function fileTile(f) {
     '<div class="tile-name">' + esc(f.name) + '</div>' +
     '<div class="tile-meta">' + (isApk ? 'App file - tap to download' : (isPdf ? 'PDF document' : 'Image')) + '</div>';
 
+  // Admin options (three dots), only in admin mode
+  if (canManage() && !isApk) {
+    const mw = document.createElement('div');
+    mw.className = 'tile-menu-wrap';
+    mw.innerHTML = '<button class="tile-menu-btn" title="Options">⋮</button>' +
+      '<div class="tile-menu">' +
+      '<button class="tile-menu-item">Replace file</button>' +
+      '<button class="tile-menu-item danger-item">Delete file</button>' +
+      '</div>';
+    mw.onclick = e => e.stopPropagation();
+    const btn = mw.querySelector('.tile-menu-btn');
+    btn.onclick = e => toggleTileMenu(btn, e);
+    const items = mw.querySelectorAll('.tile-menu-item');
+    items[0].onclick = e => { e.stopPropagation(); closeTileMenus(); adminReplace(f); };
+    items[1].onclick = e => { e.stopPropagation(); closeTileMenus(); adminDelete(f.id, f.name); };
+    el.appendChild(mw);
+  }
+
   const actions = document.createElement('div');
   actions.className = 'tile-actions';
 
-  // Helper: an icon button with its label written underneath
   const makeAct = (icon, label, onClick) => {
     const wrap = document.createElement('div');
     wrap.className = 'act';
@@ -3189,6 +3212,80 @@ async function handleDrop(e) {
   }
   uploadTree(folderId, out);
 }  
+
+// ============================================================
+// ADMIN MODE (only when opened from admin.html with ?admin=1)
+// ============================================================
+const ADMIN_MODE = new URLSearchParams(location.search).get('admin') === '1';
+let galleryRole = 'none';
+
+function canManage() {
+  return ADMIN_MODE && galleryRole !== 'none';
+}
+
+function applyAdminMode() {
+  $('uploadBar').classList.toggle('show', canManage());
+  if (ADMIN_MODE) {
+    $('adminTopBtn').style.display = 'none';
+    $('logoutBtn').style.display = 'none';
+    document.querySelectorAll('.direct-link').forEach(a => { a.style.display = 'none'; });
+  }
+}
+
+// Moves a file or folder to Drive Trash
+async function adminDelete(id, name) {
+  if (!confirm('Delete "' + name + '"? It goes to Drive Trash and can be restored from there.')) return;
+  showBusy('Deleting ' + name + '...', 60000);
+  try {
+    await runServer('deleteItem', id, name);
+    folderCache.clear();
+    fileCache.clear();
+    setStatus('Deleted ' + name);
+  } catch (e) {
+    setStatus('Delete failed: ' + e.message);
+  } finally {
+    hideBusy();
+  }
+  loadCurrent();
+}
+
+// Replaces a file's content and keeps its name and Drive link
+function adminReplace(f) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.onchange = async () => {
+    const pick = picker.files[0];
+    if (!pick) return;
+    if (pick.size > UPLOAD_LIMIT) { setStatus('File is larger than 20 MB'); return; }
+    showBusy('Replacing ' + f.name + '...', 120000);
+    try {
+      const b64 = await readAsBase64(pick);
+      await runServer('uploadFile', currentFolderId(), f.name, pick.type || 'application/octet-stream', b64, f.id);
+      fileCache.clear();
+      setStatus('Replaced ' + f.name);
+    } catch (e) {
+      setStatus('Replace failed: ' + e.message);
+    } finally {
+      hideBusy();
+    }
+    loadCurrent();
+  };
+  picker.click();
+}
+
+// Drag and drop works only in admin mode
+['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => {
+  if (!e.dataTransfer || Array.from(e.dataTransfer.types || []).indexOf('Files') === -1) return;
+  e.preventDefault();
+  if (canManage()) $('dropHint').classList.add('show');
+}));
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) $('dropHint').classList.remove('show'); });
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  $('dropHint').classList.remove('show');
+  if (canManage()) handleDrop(e);
+});
+
   
 // ============================================================
 // EVENTS
