@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Altema Files</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+:root { --bg:#f4f6fb; --surface:#fff; --border:#e5e9f2; --text:#1e293b; --muted:#64748b; --primary:#2563eb; --red:#dc2626; }
+* { box-sizing: border-box; }
+body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; position:relative; }
+.bg-word { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden; }
+.bg-word span { font-size:min(13vw,150px); font-weight:300; color:rgba(15,23,42,.05); white-space:nowrap; letter-spacing:.04em; }
+.wrap { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:16px; }
+.top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 16px; }
+.title { font-size:18px; font-weight:700; color:var(--red); }
+.who { font-size:13px; color:var(--muted); }
+.btn { display:inline-block; padding:9px 14px; border-radius:10px; border:1px solid var(--border); background:#fff; color:var(--text); font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; }
+.btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.btn.warn { background:#f59e0b; color:#111827; border-color:#f59e0b; }
+.btn.sm { padding:5px 10px; font-size:12px; }
+.tabs { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0; }
+.tab { padding:8px 12px; border-radius:10px; border:1px solid var(--border); background:#fff; font-size:13px; cursor:pointer; }
+.tab.on { background:var(--primary); color:#fff; border-color:var(--primary); }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; }
+.denied { border-color:#fecaca; background:#fff5f5; color:var(--red); }
+.muted { color:var(--muted); font-size:13px; }
+.err { color:var(--red); font-size:14px; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+th { color:var(--muted); font-weight:600; }
+h3 { font-size:15px; margin:16px 0 8px; }
+.row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px; flex-wrap:wrap; }
+.form { display:flex; gap:8px; flex-wrap:wrap; }
+.form input { flex:1; min-width:200px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; }
+</style>
+</head>
+<body>
+<div class="bg-word"><span>Admin &amp; Editor</span></div>
+<div class="wrap">
+  <div class="top">
+    <a class="btn" href="gallery.html">&larr; Back to gallery</a>
+    <div class="title">Admin &amp; Editor</div>
+    <span id="who" class="who"></span>
+  </div>
+  <div id="gate" class="card" style="margin-top:14px">Checking access...</div>
+  <div id="panel" style="display:none">
+    <div id="tabs" class="tabs"></div>
+    <div id="content" class="card"></div>
+  </div>
+</div>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbz3aKtS-j9NusJxNbyQkwXTybXluoqghw4uXTq1wp3mb3UcIEiKqw1g3IBSMvnL816KwQ/exec';
+firebase.initializeApp({
+  apiKey: 'AIzaSyAD2JTDVAOOnmt5ggg9h4lxaLBAB2-CJ5s',
+  authDomain: 'next2pdf-91479.firebaseapp.com',
+  projectId: 'next2pdf-91479',
+  messagingSenderId: '1030738699284',
+  appId: '1:1030738699284:web:112e137afd9e9f9b96f301'
+});
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const TABS = [
+  ['activity', 'Activity'], ['devices', 'Devices'], ['terms', 'Terms accepted'],
+  ['failed', 'Failed access'], ['staff', 'Staff'], ['settings', 'Settings'], ['export', 'Export log']
+];
+
+// Same server calls as the gallery (uses the same sign-in, so no second login)
+async function runServer(fn, ...args) {
+  const user = firebase.auth().currentUser;
+  if (!user) throw new Error('Please sign in on the gallery first');
+  const token = await user.getIdToken();
+  const resp = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ fn: fn, token: token, args: args, device: 'Admin page' })
+  });
+  const data = JSON.parse(await resp.text());
+  if (!data.ok) throw new Error(data.error || 'Request failed');
+  return data.result;
+}
+
+function denied() {
+  $('panel').style.display = 'none';
+  $('gate').style.display = 'block';
+  $('gate').className = 'card denied';
+  $('gate').innerHTML = '<b>You are not allowed to login.</b><br>Please go back.<br><br><a class="btn" href="gallery.html">Back</a>';
+}
+
+function renderTable(d) {
+  if (!d.rows.length) return '<div class="muted">Nothing to show yet.</div>';
+  return '<div class="scroll"><table><thead><tr>' + d.headers.map(h => '<th>' + esc(h) + '</th>').join('') +
+    '</tr></thead><tbody>' + d.rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') +
+    '</tbody></table></div>';
+}
+
+async function load(section) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === section));
+  const box = $('content');
+  box.innerHTML = '<div class="muted">Loading...</div>';
+  try {
+    if (section === 'staff') return renderStaff(await runServer('adminData', 'staff'));
+    if (section === 'settings') return renderSettings(await runServer('adminData', 'settings'));
+    if (section === 'export') {
+      box.innerHTML = '<h3>Usage log</h3><p class="muted">Downloads the latest 5000 entries as a CSV file.</p>' +
+        '<button class="btn primary" data-act="export">Download CSV</button>';
+      return;
+    }
+    box.innerHTML = renderTable(await runServer('adminData', section));
+  } catch (e) {
+    box.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+  }
+}
+
+function renderStaff(d) {
+  const extra = d.extra.map(e => '<div class="row"><span>' + esc(e) + '</span><span>' +
+    '<button class="btn sm" data-act="removeStaff" data-v="' + esc(e) + '">Remove</button> ' +
+    '<button class="btn sm warn" data-act="block" data-v="' + esc(e) + '">Block</button></span></div>').join('')
+    || '<div class="muted">No added people</div>';
+  const blocked = d.blocked.map(e => '<div class="row"><span>' + esc(e) + '</span>' +
+    '<button class="btn sm" data-act="unblock" data-v="' + esc(e) + '">Unblock</button></div>').join('')
+    || '<div class="muted">No blocked people</div>';
+  $('content').innerHTML =
+    '<h3>Add approved staff</h3>' +
+    '<div class="form"><input id="newEmail" placeholder="name@example.com"><button class="btn primary" data-act="addStaff">Add</button></div>' +
+    '<h3>Added staff</h3>' + extra +
+    '<h3>Blocked</h3>' + blocked +
+    '<h3>Built-in approved list</h3><div class="muted">' + esc(d.base.join(', ')) + '</div>' +
+    '<h3>Admins</h3><div class="muted">' + esc(d.admins.join(', ')) + '</div>' +
+    '<h3>Editors</h3><div class="muted">' + esc(d.editors.join(', ')) + '</div>';
+}
+
+function renderSettings(d) {
+  $('content').innerHTML = '<h3>Windows app download</h3>' +
+    '<p>Currently: <b>' + esc(d.winDownload) + '</b></p>' +
+    '<button class="btn primary" data-act="winOn">Turn on</button> ' +
+    '<button class="btn warn" data-act="winOff">Turn off</button>';
+}
+
+async function exportCsv() {
+  const csv = await runServer('adminExport');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'usage-log.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+// One place for all button clicks on the page
+$('content').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act;
+  try {
+    if (act === 'export') return exportCsv();
+    if (act === 'winOn') { await runServer('adminAction', 'setWinDownload', 'on'); return load('settings'); }
+    if (act === 'winOff') { await runServer('adminAction', 'setWinDownload', 'off'); return load('settings'); }
+    const value = act === 'addStaff' ? $('newEmail').value.trim() : (b.dataset.v || '');
+    await runServer('adminAction', act, value);
+    load('staff');
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+firebase.auth().onAuthStateChanged(async user => {
+  if (!user) {
+    $('gate').innerHTML = 'Please sign in on the gallery first. <a href="gallery.html">Go to the gallery</a>';
+    return;
+  }
+  $('who').textContent = user.email || '';
+  try {
+    const r = await runServer('getRole');
+    if (r.role === 'none') return denied();
+    $('gate').style.display = 'none';
+    $('panel').style.display = 'block';
+    if (r.role === 'admin') {
+      $('tabs').innerHTML = TABS.map(([k, l]) => '<button class="tab" data-k="' + k + '">' + l + '</button>').join('');
+      $('tabs').onclick = e => { const t = e.target.closest('.tab'); if (t) load(t.dataset.k); };
+      load('activity');
+    } else {
+      $('tabs').innerHTML = '';
+      $('content').innerHTML = '<h3>Editor access</h3><p class="muted">File uploads will appear here in the next update.</p>';
+    }
+  } catch (e) {
+    denied();
+  }
+});
+</script>
+</body>
+</html>
