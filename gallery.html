@@ -736,6 +736,10 @@ svg { display: block; }
   border: none; background: #16a34a; color: #fff; text-decoration: none;
   padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
 }
+
+.admin-red { background:#dc2626; border-color:#dc2626; color:#fff; }
+.denied-msg { color:#dc2626; font-size:14px; font-weight:600; margin-top:12px; }
+
   
 </style>
 </head>
@@ -763,6 +767,12 @@ svg { display: block; }
     <h1>Altema Files</h1>
     <p>Sign in with your approved Google account to continue.</p>
     <div id="gsiBtn" class="gsi-wrap">
+    <button id="adminLoginBtn" class="btn admin-red" style="width:100%;margin-top:10px;">Admin / Editor login</button>
+    <div id="deniedCard" style="display:none">
+      <div class="denied-msg">You are not allowed to login. Please go back.</div>
+      <button id="deniedBack" class="btn" style="width:100%;margin-top:10px;">Back</button>
+    </div>
+      
       <div class="gsi-wait"><div class="spinner"></div>Preparing sign-in...</div>
     </div>
     <button id="notifyLoginBtn" class="btn primary" style="display:none;width:100%;margin-top:12px;">Turn on alerts</button>    
@@ -863,6 +873,7 @@ svg { display: block; }
       <a class="direct-link" href="https://prakash-design-alt.github.io/Next2pdf/gallery.html" target="_blank" rel="noopener">Print directly - click here</a>
       <span id="userChip" class="user-chip"></span>
 <button id="notifyBtn" class="btn primary notify-btn" style="display:none"><svg class="bell-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span>Turn on Alerts</span></button>
+<button id="adminTopBtn" class="btn admin-red" style="display:none">Admin / Editor</button>     
       <button id="logoutBtn" class="btn">Sign out</button>
     </div>
   </header>
@@ -1329,6 +1340,9 @@ $('logoutBtn').onclick = () => {
 
 async function start() {
   rootId = cacheGet('rootId');
+  runServer('getRole').then(r => {
+    if (r.role !== 'none') $('adminTopBtn').style.display = 'inline-flex';
+  }).catch(() => {});  
   const pendingToken = localStorage.getItem('fcmToken');
   if (pendingToken && localStorage.getItem('fcmSaved') !== '1') {
     runServer('saveFcmToken', pendingToken, DEVICE)
@@ -1359,6 +1373,9 @@ async function start() {
   } catch (e) {
     $('content').innerHTML = '';
     if (String(e.message).indexOf('Access denied') !== -1) {
+      showDenied();
+      return;
+    }
       $('loginErr').textContent = 'This Google account is not allowed. Sign in with an approved account.';
       firebase.auth().signOut();
     } else {
@@ -2940,6 +2957,39 @@ function showWinNotice(url, name) {
   box.appendChild(cancel);
   $('busy').classList.add('show');
 }
+// ============================================================
+// ADMIN / EDITOR ACCESS (same sign-in, no second login)
+// ============================================================
+function showDenied() {
+  $('gsiBtn').style.display = 'none';
+  $('adminLoginBtn').style.display = 'none';
+  $('deniedCard').style.display = 'block';
+  $('loginView').style.display = 'flex';
+  $('appView').style.display = 'none';
+  hideSplash();
+}
+async function goAdmin() {
+  try {
+    const r = await runServer('getRole');
+    if (r.role === 'none') return showDenied();
+    window.location.href = 'admin.html';
+  } catch (e) {
+    showDenied();
+  }
+}
+$('adminLoginBtn').onclick = () => {
+  if (firebase.auth().currentUser) return goAdmin();
+  firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())
+    .then(() => goAdmin())
+    .catch(e => { $('loginErr').textContent = friendlyError(e); });
+};
+$('deniedBack').onclick = () => {
+  $('deniedCard').style.display = 'none';
+  $('gsiBtn').style.display = '';
+  $('adminLoginBtn').style.display = '';
+  firebase.auth().signOut();
+};
+$('adminTopBtn').onclick = () => { window.location.href = 'admin.html'; };
   
 // ============================================================
 // EVENTS
