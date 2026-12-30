@@ -114,16 +114,34 @@ async function runServer(fn, ...args) {
   const user = firebase.auth().currentUser;
   if (!user) throw new Error('Please sign in on the gallery first');
   const token = await user.getIdToken();
-  const resp = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ fn: fn, token: token, args: args, device: 'Admin page' })
-  });
-  const data = JSON.parse(await resp.text());
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  let resp;
+  try {
+    resp = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, token: token, args: args, device: 'Admin page' }),
+      signal: ctrl.signal
+    });
+  } catch (e) {
+    if (e.name === 'AbortError') {
+      throw new Error('The server did not answer in 30 seconds. Check that the Apps Script deployment is set to "Anyone" and the new version is deployed.');
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+  const text = await resp.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    throw new Error('The server reply was not valid. Check that the deployment is set to "Anyone".');
+  }
   if (!data.ok) throw new Error(data.error || 'Request failed');
   return data.result;
 }
-
 function denied() {
   $('panel').style.display = 'none';
   $('gate').style.display = 'block';
@@ -496,11 +514,15 @@ $('tabs').addEventListener('click', e => {
   if (t) load(t.dataset.k);
 });
 
-firebase.auth().onAuthStateChanged(async user => {
-  if (!user) {
-    $('gate').innerHTML = 'Please sign in on the gallery first. <a href="gallery.html">Go to the gallery</a>';
-    return;
+// If this browser is not signed in, say so after 8 seconds instead of waiting forever
+setTimeout(() => {
+  if (!firebase.auth().currentUser) {
+    $('gate').innerHTML = 'This browser is not signed in. Open the gallery, sign in, then tap Admin / Editor again.<br><br><a class="btn" href="gallery.html">Open gallery</a>';
   }
+}, 8000);
+
+firebase.auth().onAuthStateChanged(async user => {
+  if (!user) return;
   $('who').textContent = user.email || '';
   try {
     const r = await runServer('getRole');
@@ -512,7 +534,8 @@ firebase.auth().onAuthStateChanged(async user => {
     $('tabs').innerHTML = tabs.map(([k, l]) => '<button class="tab" data-k="' + k + '">' + l + '</button>').join('');
     load('files');
   } catch (e) {
-    denied();
+    $('gate').innerHTML = '<b>Could not check access.</b><br>' + esc(e.message) +
+      '<br><br><a class="btn" href="gallery.html">Back to gallery</a>';
   }
 });
 </script>
