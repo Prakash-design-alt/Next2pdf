@@ -3502,12 +3502,15 @@ function showWhatsAppChoice(f) {
 
   const rows = [];
   if (WA_IN_APP) {
-    rows.push(['chrome', 'Open in Chrome', 'chrome', webUrl]);
-    rows.push(['edge', 'Open in Edge', 'edge', webUrl]);
+    // Desktop app: choose the browser
+    rows.push(['chrome', 'WhatsApp Web in Chrome', 'chrome', webUrl]);
+    rows.push(['edge', 'WhatsApp Web in Edge', 'edge', webUrl]);
+    rows.push(['app', 'WhatsApp app', 'wa', appUrl]);
   } else {
-    rows.push(['here', 'WhatsApp Web (same tab)', 'web', webUrl]);
+    // Browser (Chrome or Edge): same tab
+    rows.push(['here', 'WhatsApp Web', 'web', webUrl]);
+    rows.push(['app', 'WhatsApp app', 'wa', appUrl]);
   }
-  rows.push(['app', 'WhatsApp app on this PC', 'wa', appUrl]);
 
   rows.forEach(([kind, label, icon, url]) => {
     const b = document.createElement('button');
@@ -3525,11 +3528,6 @@ function showWhatsAppChoice(f) {
   box.appendChild(cancel);
 
   $('busy').classList.add('show');
-}
-
-async function shareWhatsApp(f) {
-  if (IS_MOBILE && navigator.share) return shareWhatsAppPhone(f);
-  showWhatsAppChoice(f);
 }
   
 // ============================================================
